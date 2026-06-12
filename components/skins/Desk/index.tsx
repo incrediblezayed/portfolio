@@ -107,28 +107,161 @@ type CodeLine = Tok[];
 const truncate = (s: string, n: number) =>
   s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s;
 
-function fileNameFor(c: Case): string {
-  const stack = c.meta.stack.toLowerCase();
-  if (stack.includes("flutter") || stack.includes("dart")) return `${c.id}.dart`;
-  if (stack.includes("swift")) return `${c.id}.swift`;
-  return `${c.id}.ts`;
+/** Clamp to whole sentences within a budget — no mid-word "…" cuts. */
+function sentenceClamp(text: string, budget: number): string {
+  if (text.length <= budget) return text;
+  const sentences = text.match(/[^.!?]+[.!?]+["')\]]*\s*/g) ?? [text];
+  let out = "";
+  for (const s of sentences) {
+    if (out && (out + s).length > budget) break;
+    out += s;
+  }
+  return (out || sentences[0]).trim();
 }
 
-function buildCode(c: Case): CodeLine[] {
-  const summary = truncate(c.summary, 62);
-  const firstOutcome = c.outcome.paragraphs[0];
-  const outcome = truncate(firstOutcome ? readCanonical(firstOutcome) : "", 66);
-  const lines: CodeLine[] = [
-    [{ t: `/// ${String(c.number).padStart(2, "0")} · ${c.title} — ${c.meta.year}`, c: "cmt" }],
-    [
-      { t: "final", c: "kw" },
-      { t: " problem ", c: "pl" },
-      { t: "= ", c: "op" },
-      { t: `'${summary}'`, c: "str" },
-      { t: ";", c: "op" },
+/** Greedy word-wrap into lines of at most `width` chars. */
+function wrapText(text: string, width: number): string[] {
+  const out: string[] = [];
+  let cur = "";
+  for (const word of text.split(" ")) {
+    if (cur && cur.length + 1 + word.length > width) {
+      out.push(cur);
+      cur = word;
+    } else {
+      cur = cur ? `${cur} ${word}` : word;
+    }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+type Lang = "swift" | "dart" | "ts";
+
+function langFor(c: Case): Lang {
+  const stack = c.meta.stack.toLowerCase();
+  if (stack.includes("flutter") || stack.includes("dart")) return "dart";
+  if (stack.includes("swift")) return "swift";
+  return "ts";
+}
+
+const LANG_EXT: Record<Lang, string> = { swift: "swift", dart: "dart", ts: "ts" };
+
+// Real syntax per language: Swift is `let` + double quotes + `try await`
+// and no semicolons; Dart is `final` + single quotes + semicolons; TS is
+// `const` + double quotes.
+const LANG_SYNTAX: Record<
+  Lang,
+  {
+    decl: string;
+    q: string;
+    semi: string;
+    indent: string;
+    docMark: string;
+    shipLead: Tok[];
+  }
+> = {
+  swift: {
+    decl: "let",
+    q: '"',
+    semi: "",
+    indent: "    ",
+    docMark: "///",
+    shipLead: [
+      { t: "try", c: "kw" },
+      { t: " ", c: "pl" },
+      { t: "await", c: "kw" },
     ],
+  },
+  dart: {
+    decl: "final",
+    q: "'",
+    semi: ";",
+    indent: "  ",
+    docMark: "///",
+    shipLead: [{ t: "await", c: "kw" }],
+  },
+  ts: {
+    decl: "const",
+    q: '"',
+    semi: ";",
+    indent: "  ",
+    docMark: "//",
+    shipLead: [{ t: "await", c: "kw" }],
+  },
+};
+
+const SUMMARY_BUDGET = 210;
+const OUTCOME_BUDGET = 200;
+const WRAP_WIDTH = 72;
+
+/**
+ * The problem string, in each language's idiomatic long-string form:
+ * Swift `"""` multiline blocks, Dart adjacent string literals, TS `+`
+ * concatenation. Single-line when it fits.
+ */
+function problemLines(summary: string, lang: Lang): CodeLine[] {
+  const syn = LANG_SYNTAX[lang];
+  const chunks = wrapText(summary, WRAP_WIDTH - 12);
+  if (chunks.length === 1) {
+    return [
+      [
+        { t: syn.decl, c: "kw" },
+        { t: " problem ", c: "pl" },
+        { t: "= ", c: "op" },
+        { t: `${syn.q}${summary}${syn.q}`, c: "str" },
+        ...(syn.semi ? [{ t: syn.semi, c: "op" } satisfies Tok] : []),
+      ],
+    ];
+  }
+  if (lang === "swift") {
+    return [
+      [
+        { t: "let", c: "kw" },
+        { t: " problem ", c: "pl" },
+        { t: "= ", c: "op" },
+        { t: '"""', c: "str" },
+      ],
+      ...chunks.map((chunk): CodeLine => [{ t: `    ${chunk}`, c: "str" }]),
+      [{ t: '    """', c: "str" }],
+    ];
+  }
+  const joiner = lang === "ts" ? " +" : ""; // Dart concatenates adjacent literals
+  return [
     [
-      { t: "final", c: "kw" },
+      { t: syn.decl, c: "kw" },
+      { t: " problem ", c: "pl" },
+      { t: "=", c: "op" },
+    ],
+    ...chunks.map((chunk, i): CodeLine => {
+      const last = i === chunks.length - 1;
+      return [
+        { t: syn.indent, c: "pl" },
+        { t: `${syn.q}${chunk}${last ? "" : " "}${syn.q}`, c: "str" },
+        { t: last ? syn.semi : joiner, c: "op" },
+      ];
+    }),
+  ];
+}
+
+function buildCode(c: Case, lang: Lang): CodeLine[] {
+  const syn = LANG_SYNTAX[lang];
+  const summary = sentenceClamp(c.summary, SUMMARY_BUDGET);
+  const firstOutcome = c.outcome.paragraphs[0];
+  const outcome = sentenceClamp(
+    firstOutcome ? readCanonical(firstOutcome) : "",
+    OUTCOME_BUDGET,
+  );
+
+  const lines: CodeLine[] = [
+    [
+      {
+        t: `${syn.docMark} ${String(c.number).padStart(2, "0")} · ${c.title} — ${c.meta.year}`,
+        c: "cmt",
+      },
+    ],
+    ...problemLines(summary, lang),
+    [
+      { t: syn.decl, c: "kw" },
       { t: " options ", c: "pl" },
       { t: "= [", c: "op" },
     ],
@@ -136,9 +269,9 @@ function buildCode(c: Case): CodeLine[] {
   for (const option of c.options) {
     const voiced = readOptionCanonical(option);
     const line: CodeLine = [
-      { t: "  ", c: "pl" },
+      { t: syn.indent, c: "pl" },
       {
-        t: `'${option.letter}: ${truncate(voiced.label, 44)}'`,
+        t: `${syn.q}${option.letter}: ${voiced.label}${syn.q}`,
         c: option.selected ? "strSel" : "str",
       },
       { t: ",", c: "op" },
@@ -147,34 +280,46 @@ function buildCode(c: Case): CodeLine[] {
     lines.push(line);
   }
   lines.push(
-    [{ t: "];", c: "op" }],
+    [{ t: `]${syn.semi}`, c: "op" }],
     [
-      { t: "await", c: "kw" },
+      ...syn.shipLead,
       { t: " ship", c: "fn" },
       { t: "(", c: "op" },
       { t: "bet", c: "pl" },
-      { t: ");", c: "op" },
+      { t: `)${syn.semi}`, c: "op" },
     ],
-    [{ t: `/// outcome: ${outcome}`, c: "cmt" }],
   );
+  // Outcome as a wrapped doc-comment block.
+  const outcomeChunks = wrapText(`outcome: ${outcome}`, WRAP_WIDTH - syn.docMark.length);
+  for (const chunk of outcomeChunks) {
+    lines.push([{ t: `${syn.docMark} ${chunk}`, c: "cmt" }]);
+  }
   return lines;
 }
 
-function termLinesFor(c: Case): string[] {
+function termLinesFor(c: Case, lang: Lang): string[] {
   const metrics = (c.outcome.metrics ?? []).slice(0, 3);
+  const runCmd: Record<Lang, string> = {
+    swift: `$ swift test --filter ${c.id}`,
+    dart: `$ flutter test test/${c.id}_test.dart`,
+    ts: `$ npx vitest run ${c.id}`,
+  };
   return [
-    `$ run outcomes --case=${c.id}`,
+    runCmd[lang],
     ...metrics.map((m) => `  ✓ ${m.label} → ${m.value}`),
     `  done · ${c.meta.duration}`,
   ];
 }
 
-const CASE_FILES = cases.map((c) => ({
-  case: c,
-  file: fileNameFor(c),
-  code: buildCode(c),
-  term: termLinesFor(c),
-}));
+const CASE_FILES = cases.map((c) => {
+  const lang = langFor(c);
+  return {
+    case: c,
+    file: `${c.id}.${LANG_EXT[lang]}`,
+    code: buildCode(c, lang),
+    term: termLinesFor(c, lang),
+  };
+});
 
 const codeCharCount = (lines: CodeLine[]) =>
   lines.reduce((n, l) => n + l.reduce((m, tok) => m + tok.t.length, 0), 0);
