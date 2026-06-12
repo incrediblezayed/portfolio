@@ -43,15 +43,22 @@ export function HorizontalReel() {
         <div className={styles.sticky}>
           <div
             className={styles.strip}
-            style={{ transform: `translateX(${translateX}vw)` }}
+            style={
+              {
+                transform: `translateX(${translateX}vw)`,
+                // Drives per-panel parallax + depth in CSS (ghost numerals,
+                // frame scale/dim) — see .panel / .ghostNum in the module.
+                "--strip-p": progress * (PANEL_COUNT - 1),
+              } as CSSProperties
+            }
           >
-            {cases.map((c) => (
-              <CasePanel key={c.id} caseStudy={c} />
+            {cases.map((c, i) => (
+              <CasePanel key={c.id} caseStudy={c} index={i} />
             ))}
-            <PhilosophyPanel />
-            <ToolkitPanel />
-            <ExperiencePanel />
-            <ProjectsPanel />
+            <PhilosophyPanel index={3} />
+            <ToolkitPanel index={4} />
+            <ExperiencePanel index={5} />
+            <ProjectsPanel index={6} />
           </div>
           <PinCounter
             current={activeIndex + 1}
@@ -162,7 +169,19 @@ function PageFooter() {
 
 /* ─────────── Strip-internal panels ─────────── */
 
-function CasePanel({ caseStudy }: Readonly<{ caseStudy: Case }>) {
+/** Giant outlined frame numeral behind each panel; parallax-lags the pan. */
+function GhostNum({ index }: Readonly<{ index: number }>) {
+  return (
+    <span className={styles.ghostNum} aria-hidden="true">
+      {String(index + 1).padStart(2, "0")}
+    </span>
+  );
+}
+
+function CasePanel({
+  caseStudy,
+  index,
+}: Readonly<{ caseStudy: Case; index: number }>) {
   const number = String(caseStudy.number).padStart(2, "0");
   const chosen = caseStudy.options.find((o) => o.selected);
   const chosenLabel = chosen ? readOptionCanonical(chosen).label : null;
@@ -172,14 +191,18 @@ function CasePanel({ caseStudy }: Readonly<{ caseStudy: Case }>) {
   const firstOutcome = caseStudy.outcome.paragraphs[0];
   const outcomeLede = firstOutcome ? readCanonical(firstOutcome) : "";
   const metrics = caseStudy.outcome.metrics ?? [];
-  const brandAccentStyle = caseStudy.brand
-    ? ({ "--case-accent": caseStudy.brand.primary } as React.CSSProperties)
-    : undefined;
+  const panelStyle = {
+    ...(caseStudy.brand
+      ? { "--case-accent": caseStudy.brand.primary }
+      : undefined),
+    "--i": index,
+  } as React.CSSProperties;
   return (
     <section
       className={`${styles.panel} ${styles.casePanel}`}
-      style={brandAccentStyle}
+      style={panelStyle}
     >
+      <GhostNum index={index} />
       <header className={styles.caseHead}>
         <p className={styles.caseNumber}>Case {number}</p>
         <h2 className={styles.caseTitle}>{caseStudy.title}</h2>
@@ -220,9 +243,13 @@ function CasePanel({ caseStudy }: Readonly<{ caseStudy: Case }>) {
   );
 }
 
-function PhilosophyPanel() {
+function PhilosophyPanel({ index }: Readonly<{ index: number }>) {
   return (
-    <section className={`${styles.panel} ${styles.philosophyPanel}`}>
+    <section
+      className={`${styles.panel} ${styles.philosophyPanel}`}
+      style={{ "--i": index } as CSSProperties}
+    >
+      <GhostNum index={index} />
       <p className={styles.panelEyebrow}>Philosophy</p>
       <div className={styles.philosophyLines}>
         {philosophy.quote.map((line, i) => (
@@ -241,9 +268,13 @@ function PhilosophyPanel() {
   );
 }
 
-function ToolkitPanel() {
+function ToolkitPanel({ index }: Readonly<{ index: number }>) {
   return (
-    <section className={`${styles.panel} ${styles.toolkitPanel}`}>
+    <section
+      className={`${styles.panel} ${styles.toolkitPanel}`}
+      style={{ "--i": index } as CSSProperties}
+    >
+      <GhostNum index={index} />
       <header className={styles.panelHead}>
         <p className={styles.panelEyebrow}>Toolkit</p>
         <h2 className={styles.panelTitle}>What I reach for</h2>
@@ -278,9 +309,13 @@ function ToolkitPanel() {
   );
 }
 
-function ExperiencePanel() {
+function ExperiencePanel({ index }: Readonly<{ index: number }>) {
   return (
-    <section className={`${styles.panel} ${styles.experiencePanel}`}>
+    <section
+      className={`${styles.panel} ${styles.experiencePanel}`}
+      style={{ "--i": index } as CSSProperties}
+    >
+      <GhostNum index={index} />
       <header className={styles.panelHead}>
         <p className={styles.panelEyebrow}>Experience</p>
         <h2 className={styles.panelTitle}>Career so far</h2>
@@ -298,9 +333,13 @@ function ExperiencePanel() {
   );
 }
 
-function ProjectsPanel() {
+function ProjectsPanel({ index }: Readonly<{ index: number }>) {
   return (
-    <section className={`${styles.panel} ${styles.projectsPanel}`}>
+    <section
+      className={`${styles.panel} ${styles.projectsPanel}`}
+      style={{ "--i": index } as CSSProperties}
+    >
+      <GhostNum index={index} />
       <header className={styles.panelHead}>
         <p className={styles.panelEyebrow}>Projects</p>
         <h2 className={styles.panelTitle}>Shipped, scaffolded, sunsetted</h2>

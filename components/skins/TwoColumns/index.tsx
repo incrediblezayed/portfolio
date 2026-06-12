@@ -597,9 +597,35 @@ function StrategistMarquee() {
 function Footer() {
   return (
     <footer className={styles.footer}>
+      <div className={styles.footerSplit}>
+        <a
+          href={`mailto:${profile.email}`}
+          className={styles.footerBuilderCell}
+        >
+          <span className={styles.footerBuilderEyebrow}>
+            {"// the builder signs off"}
+          </span>
+          <span className={styles.footerBuilderTitle} aria-label="let's ship">
+            let&rsquo;s_ship()<span className={styles.footerCaret} aria-hidden="true" />
+          </span>
+          <span className={styles.footerCellSub}>{profile.email}</span>
+        </a>
+        <a
+          href={`mailto:${profile.email}`}
+          className={styles.footerStrategistCell}
+        >
+          <span className={styles.footerStrategistEyebrow}>
+            The strategist agrees
+          </span>
+          <span className={styles.footerStrategistTitle}>
+            Let&rsquo;s decide.
+          </span>
+          <span className={styles.footerCellSub}>{profile.email}</span>
+        </a>
+      </div>
       <p>
         © {new Date().getFullYear()} {profile.name} · Two columns, one person.
-        Press <kbd>1</kbd> for the canonical Decision Log.
+        Press <kbd>2</kbd> for the canonical Decision Log.
       </p>
     </footer>
   );

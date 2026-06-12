@@ -23,7 +23,7 @@ export const profile: Profile = {
     signal: "open",
     message: "Open to product conversations.",
   },
-  defaultTheme: "decisionlog",
+  defaultTheme: "signature",
 
   // Engineering voice — read by Two Columns Builder column
   engineeringCurrentRole:

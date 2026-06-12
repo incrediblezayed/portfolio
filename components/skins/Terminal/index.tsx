@@ -866,7 +866,7 @@ const MAN_PAGES: Record<string, { tagline: string; synopsis: string; body: strin
   skin: {
     tagline: "switch the portfolio skin.",
     synopsis: "skin <name>   (alias: theme <name>)",
-    body: "Press 1-9 or W-J for keyboard shortcuts. The full list is in the Theme Switcher in the bottom-right corner.",
+    body: "Press 1-9 or 0 for keyboard shortcuts. The full list is in the Theme Switcher in the bottom-right corner.",
   },
   mode: {
     tagline: "switch color mode.",
@@ -874,9 +874,9 @@ const MAN_PAGES: Record<string, { tagline: string; synopsis: string; body: strin
     body: "Some skins respect light/dark color mode overrides. Most ignore it.",
   },
   exit: {
-    tagline: "leave the terminal and return to the canonical Decision Log.",
+    tagline: "leave the terminal and return to Signature, the flagship skin.",
     synopsis: "exit   (aliases: quit, logout)",
-    body: "Plays a brief farewell, then loads skin #1 — the canonical hiring-signal view.",
+    body: "Plays a brief farewell, then loads the flagship Signature skin.",
   },
   clear: {
     tagline: "wipe the history view.",
@@ -959,7 +959,7 @@ function HelpOutput() {
           <code>clear</code> or <kbd>Ctrl</kbd>+<kbd>L</kbd> <span className={styles.dimKey}>wipe the screen</span>
         </li>
         <li>
-          <code>exit</code> <span className={styles.dimKey}>return to canonical Decision Log</span>
+          <code>exit</code> <span className={styles.dimKey}>return to the Signature flagship</span>
         </li>
       </ul>
     </div>

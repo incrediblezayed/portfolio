@@ -388,7 +388,7 @@ function Sidebar({
       </nav>
       <div className={styles.sideFoot}>
         <p>v6.0 · Issue Board</p>
-        <p>One workspace, fifteen views</p>
+        <p>One workspace, many views</p>
       </div>
     </aside>
   );

@@ -34,7 +34,7 @@ function TitlePage() {
       <p className={styles.titleEyebrow}>{profile.location}</p>
       <h1 className={styles.titleName}>{profile.name}</h1>
       <p className={styles.titleSub}>
-        <em>A portfolio in six skins. This one reads like a book.</em>
+        <em>A portfolio in many skins. This one reads like a book.</em>
       </p>
     </header>
   );
@@ -254,7 +254,7 @@ function Colophon() {
         {profile.name}.
       </p>
       <p className={styles.colophonLine}>
-        <em>For the canonical Decision Log, press</em> <kbd>1</kbd>.
+        <em>For the canonical Decision Log, press</em> <kbd>2</kbd>.
       </p>
     </footer>
   );

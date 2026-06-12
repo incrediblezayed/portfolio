@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import {
+  Caveat,
   Fraunces,
   Geist,
   Geist_Mono,
   Instrument_Serif,
   JetBrains_Mono,
+  Unbounded,
 } from "next/font/google";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
@@ -43,8 +45,26 @@ const instrumentSerif = Instrument_Serif({
   display: "swap",
 });
 
+// Display face for the Worldline skin only — preload off so the other skins'
+// first paint doesn't pay for it; the browser fetches it on first use.
+const unbounded = Unbounded({
+  variable: "--font-unbounded",
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
+});
+
+// Handwriting face for The Desk skin's iPad canvas — preload off for the same
+// reason as Unbounded above.
+const caveat = Caveat({
+  variable: "--font-caveat",
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
+});
+
 const metadataDescription =
-  "Hassan Ansari — full-stack developer becoming a product manager. Six radically different presentations of the same case studies. Pick the one you trust.";
+  "Hassan Ansari — full-stack developer becoming a product manager. The same case studies told in radically different skins. Pick the one you trust.";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -98,6 +118,8 @@ export default function RootLayout({
     jetbrainsMono.variable,
     fraunces.variable,
     instrumentSerif.variable,
+    unbounded.variable,
+    caveat.variable,
   ].join(" ");
 
   return (

@@ -1,11 +1,12 @@
 .root {
-  --kn-bg: #f5f5f7;
-  --kn-bg-2: #ffffff;
-  --kn-fg: #1d1d1f;
-  --kn-mute: #6e6e73;
-  --kn-faint: #a1a1a6;
-  --kn-rule: #d2d2d7;
-  --kn-accent: #0071e3;
+  /* Dark auditorium — the keynote happens in a black room, the work glows. */
+  --kn-bg: #050507;
+  --kn-bg-2: #0c0c10;
+  --kn-fg: #f5f5f7;
+  --kn-mute: #9b9ba2;
+  --kn-faint: #65656d;
+  --kn-rule: rgba(255, 255, 255, 0.12);
+  --kn-accent: #2997ff;
   --launch-accent: var(--kn-accent);
 
   min-height: 100vh;
@@ -75,7 +76,7 @@
   font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: var(--launch-accent, var(--kn-accent));
+  color: var(--launch-ink, var(--kn-accent));
   margin: 0;
 }
 
@@ -110,12 +111,24 @@
 /* ─────────── HERO ─────────── */
 
 .hero {
+  position: relative;
   text-align: center;
   padding: 14vh 6vw 10vh;
   display: grid;
   gap: 24px;
   justify-items: center;
-  background: var(--kn-bg-2);
+  background:
+    radial-gradient(
+      900px 480px at 50% -10%,
+      color-mix(in srgb, var(--kn-accent) 16%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      700px 420px at 78% 28%,
+      rgba(191, 90, 242, 0.1),
+      transparent 70%
+    ),
+    var(--kn-bg);
 }
 
 .heroTitle {
@@ -130,11 +143,72 @@
 }
 
 .heroAccent {
-  background: linear-gradient(120deg, var(--kn-accent), #c084fc 60%, #ec4899);
+  background: linear-gradient(
+    110deg,
+    var(--kn-accent),
+    #c084fc 30%,
+    #ec4899 55%,
+    #f56300 75%,
+    var(--kn-accent)
+  );
+  background-size: 220% 100%;
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
   font-weight: 600;
+  animation: knGradientSweep 7s ease-in-out infinite;
+}
+
+@keyframes knGradientSweep {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* ─────────── "one more thing" interstitial ─────────── */
+
+.oneMore {
+  min-height: 92vh;
+  border-block: 1px solid rgba(255, 255, 255, 0.07);
+  background: radial-gradient(
+      640px 360px at 50% 60%,
+      rgba(255, 255, 255, 0.05),
+      transparent 70%
+    ),
+    #000;
+  display: grid;
+  place-content: center;
+  gap: 18px;
+  text-align: center;
+  padding: 96px 24px;
+}
+
+.oneMoreLine {
+  font-size: clamp(44px, 7.5vw, 104px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: #f5f5f7;
+  margin: 0;
+}
+
+.oneMoreDot {
+  color: var(--kn-accent);
+}
+
+.oneMoreSub {
+  font-size: clamp(17px, 2vw, 22px);
+  color: #86868b;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroAccent {
+    animation: none;
+  }
 }
 
 .heroSub {
@@ -169,8 +243,12 @@
   transition: background 160ms ease, transform 160ms ease;
 }
 
+.ctaPrimary {
+  box-shadow: 0 0 36px color-mix(in srgb, var(--kn-accent) 38%, transparent);
+}
+
 .ctaPrimary:hover {
-  background: color-mix(in srgb, var(--kn-accent) 88%, black);
+  background: color-mix(in srgb, var(--kn-accent) 84%, white);
   transform: translateY(-1px);
 }
 
@@ -200,12 +278,14 @@
   height: 100%;
   border-radius: 28px;
   background:
-    radial-gradient(circle at 80% 18%, rgba(0, 113, 227, 0.18), transparent 50%),
-    radial-gradient(circle at 18% 78%, rgba(192, 132, 252, 0.16), transparent 55%),
-    linear-gradient(160deg, #ffffff 0%, #ececef 100%);
+    radial-gradient(circle at 80% 18%, rgba(41, 151, 255, 0.22), transparent 52%),
+    radial-gradient(circle at 18% 78%, rgba(191, 90, 242, 0.18), transparent 58%),
+    linear-gradient(160deg, rgba(28, 28, 36, 0.92) 0%, rgba(16, 16, 22, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
-    0 24px 60px rgba(29, 29, 31, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    0 30px 90px rgba(0, 0, 0, 0.55),
+    0 0 80px rgba(41, 151, 255, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -240,22 +320,38 @@
 
 .heroOrb {
   position: absolute;
-  width: 44%;
+  width: 72%;
   aspect-ratio: 1;
-  top: 30%;
-  left: 12%;
+  top: 8%;
+  left: 14%;
   border-radius: 50%;
-  background: radial-gradient(circle at 32% 30%, #ffffff, var(--kn-accent) 60%, transparent 75%);
-  filter: blur(0.2px);
-  box-shadow: 0 30px 80px rgba(0, 113, 227, 0.32);
-  opacity: 0.85;
+  background: conic-gradient(
+    from 210deg,
+    var(--kn-accent),
+    #bf5af2 35%,
+    #ff375f 60%,
+    #ff9f0a 80%,
+    var(--kn-accent)
+  );
+  filter: blur(70px) saturate(1.3);
+  opacity: 0.5;
   z-index: -1;
+  animation: knOrbDrift 16s ease-in-out infinite alternate;
+}
+
+@keyframes knOrbDrift {
+  from {
+    transform: translate3d(-4%, 2%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(6%, -4%, 0) scale(1.14);
+  }
 }
 
 /* ─────────── LAUNCH (per case) — scroll-driven container expand ─────────── */
 
 .launch {
-  --launch-accent: var(--launch-accent);
+  --launch-ink: color-mix(in srgb, var(--launch-accent) 55%, #dfe6ff);
   position: relative;
   /* 200vh = 100vh sticky pin window + 100vh viewport approach/exit. */
   height: 200vh;
@@ -273,14 +369,18 @@
 
 .launchStage {
   position: relative;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   display: grid;
   place-items: center;
   background: var(--kn-bg-2);
-  will-change: width, height, border-radius, box-shadow;
+  transform-origin: 50% 50%;
+  will-change: transform;
 }
 
 .stageMonogram {
+  /* lifted ink set below */
   position: absolute;
   top: 3vh;
   left: max(4vw, 24px);
@@ -290,7 +390,7 @@
   font-weight: 500;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--launch-accent);
+  color: var(--launch-ink, var(--launch-accent));
   pointer-events: none;
 }
 
@@ -329,7 +429,7 @@
 }
 
 .launchAccent {
-  color: var(--launch-accent);
+  color: var(--launch-ink, var(--launch-accent));
   font-weight: 600;
 }
 
@@ -392,7 +492,14 @@
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.035em;
-  color: var(--launch-accent);
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    var(--launch-ink, var(--launch-accent)) 100%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
 }
 
 .metricLabel {
@@ -419,7 +526,12 @@
 .principle {
   padding: 18vh 6vw;
   text-align: center;
-  background: linear-gradient(160deg, #000000 0%, #1d1d1f 100%);
+  background: radial-gradient(
+      820px 420px at 50% 0%,
+      rgba(110, 200, 255, 0.07),
+      transparent 70%
+    ),
+    #000;
   color: #f5f5f7;
 }
 
@@ -492,10 +604,16 @@
 .toolkitCard {
   padding: 24px 22px;
   border-radius: 18px;
-  background: var(--kn-bg);
-  border: 1px solid var(--kn-rule);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   display: grid;
   gap: 10px;
+  transition: background 200ms ease, border-color 200ms ease;
+}
+
+.toolkitCard:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .toolkitItems {
@@ -515,7 +633,12 @@
   display: grid;
   gap: 22px;
   justify-items: center;
-  background: var(--kn-bg-2);
+  background: radial-gradient(
+      760px 420px at 50% 0%,
+      color-mix(in srgb, var(--kn-accent) 14%, transparent),
+      transparent 70%
+    ),
+    var(--kn-bg);
   border-top: 1px solid var(--kn-rule);
 }
 
@@ -633,6 +756,11 @@
     height: auto !important;
     min-height: 100vh;
     border-radius: 0 !important;
+    transform: none !important;
+  }
+
+  .heroOrb {
+    animation: none;
   }
 
   .launchContent,

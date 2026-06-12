@@ -1,0 +1,940 @@
+/* The Desk — one continuous dolly shot through a real 3D room at night. */
+
+.root {
+  --room: #0b0e20;
+  --ink: #e8ecff;
+  --dim: #8d96bd;
+  --amber: #ffb454;
+  --mono: var(--font-mono-jb), ui-monospace, monospace;
+  --serif: var(--font-fraunces), Georgia, serif;
+  --hand: var(--font-caveat), "Comic Sans MS", cursive;
+
+  position: relative;
+  background: var(--room);
+  color: var(--ink);
+}
+
+.scrollSpacer {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.canvasWrap {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+.canvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* drei <Html> wrapper for the two device screens */
+.screenHtml {
+  pointer-events: none;
+}
+
+/* Hover tooltip chip anchored above a device */
+.deviceTagWrap {
+  pointer-events: none;
+}
+
+.deviceTag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
+  background: rgba(10, 13, 30, 0.85);
+  border: 1px solid rgba(141, 150, 189, 0.35);
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: tagIn 0.25s ease both;
+}
+
+@keyframes tagIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.screenSurface {
+  position: relative;
+  overflow: hidden;
+}
+
+.screenSheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg, rgba(160, 200, 255, 0.16) 0%, transparent 38%),
+    linear-gradient(to bottom, rgba(10, 14, 30, 0.5), rgba(10, 14, 30, 0.72));
+}
+
+/* ── IDE (560 × 330 design space) ── */
+
+.ide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #0d1117;
+  font-family: var(--mono);
+  color: #abb2bf;
+}
+
+.ideTitlebar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  background: #161b22;
+  border-bottom: 1px solid #21262d;
+}
+
+.light {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.light[data-c="r"] {
+  background: #ff5f57;
+}
+
+.light[data-c="y"] {
+  background: #febc2e;
+}
+
+.light[data-c="g"] {
+  background: #28c840;
+}
+
+.ideTitle {
+  margin-left: auto;
+  margin-right: auto;
+  font-size: 7px;
+  color: #6e7681;
+}
+
+.ideBody {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.ideSidebar {
+  flex: none;
+  width: 96px;
+  padding: 6px 8px;
+  background: #0a0e14;
+  border-right: 1px solid #21262d;
+}
+
+.ideTreeHead {
+  margin: 4px 0 2px;
+  font-size: 7px;
+  color: #6e7681;
+}
+
+.ideFile {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 2px 4px;
+  font-size: 7.5px;
+  color: #8b949e;
+  border-radius: 3px;
+}
+
+.ideFile[data-active="true"] {
+  background: #1f2a3a;
+  color: #e6edf3;
+}
+
+/* Git-style file states — the InfoPhone rebuild told in the tree */
+.ideFile[data-status="deleted"] {
+  color: #f85149;
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+
+.ideFile[data-status="added"] {
+  color: #3fb950;
+}
+
+.fileMark {
+  margin-left: auto;
+  padding-left: 4px;
+  font-size: 6.5px;
+  font-weight: 700;
+}
+
+.fileMark[data-m="d"] {
+  color: #f85149;
+}
+
+.fileMark[data-m="a"] {
+  color: #3fb950;
+}
+
+.ideMain {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ideTabs {
+  flex: none;
+  display: flex;
+  height: 18px;
+  background: #0a0e14;
+  border-bottom: 1px solid #21262d;
+}
+
+.ideTab {
+  display: flex;
+  align-items: center;
+  padding: 0 9px;
+  font-size: 7px;
+  color: #6e7681;
+  border-right: 1px solid #21262d;
+}
+
+.ideTab[data-active="true"] {
+  background: #0d1117;
+  color: #e6edf3;
+  box-shadow: 0 -2px 0 #61afef inset;
+}
+
+.code {
+  flex: 1;
+  margin: 0;
+  padding: 8px 0;
+  font-size: 8.5px;
+  line-height: 1.6;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.codeLine {
+  display: flex;
+  padding: 0 8px;
+}
+
+.lineNo {
+  flex: none;
+  width: 16px;
+  margin-right: 8px;
+  text-align: right;
+  color: #3d444d;
+  user-select: none;
+}
+
+.kw {
+  color: #c678dd;
+}
+
+.pl {
+  color: #abb2bf;
+}
+
+.op {
+  color: #8b949e;
+}
+
+.str {
+  color: #98c379;
+}
+
+.strSel {
+  color: #e5c07b;
+  font-weight: 700;
+}
+
+.cmt {
+  color: #5c6370;
+  font-style: italic;
+}
+
+.fn {
+  color: #61afef;
+}
+
+.caret {
+  display: inline-block;
+  width: 4px;
+  height: 9px;
+  margin-left: 1px;
+  background: #61afef;
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.terminal {
+  flex: none;
+  height: 66px;
+  padding: 5px 10px;
+  background: #090c12;
+  border-top: 1px solid #21262d;
+  font-size: 7.5px;
+  line-height: 1.7;
+  color: #7ee787;
+  overflow: hidden;
+}
+
+.termLine {
+  margin: 0;
+  white-space: pre;
+}
+
+.termOk {
+  color: #58a6ff;
+}
+
+/* ── iPad canvas (380 × 270 design space) ── */
+
+.pad {
+  position: absolute;
+  inset: 0;
+  background-color: #f6f4ee;
+  background-image: radial-gradient(circle, #ddd8c9 1px, transparent 1px);
+  background-size: 16px 16px;
+  color: #2a2a33;
+  overflow: hidden;
+}
+
+.padHeading {
+  position: absolute;
+  left: 14px;
+  top: 8px;
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 17px;
+  font-weight: 700;
+  color: #2f3142;
+  transform-origin: left center;
+}
+
+.padLane {
+  position: absolute;
+  left: 14px;
+  top: 200px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transform-origin: left center;
+}
+
+.padLaneLabel {
+  font-family: var(--hand);
+  font-size: 12px;
+  font-weight: 700;
+  color: #7a7d92;
+  margin-right: 2px;
+}
+
+.padMilestone {
+  font-family: var(--hand);
+  font-size: 11px;
+  color: #1d6e46;
+  background: #fff;
+  border: 1px solid #d8d4c8;
+  border-radius: 6px;
+  padding: 2px 7px;
+  box-shadow: 0 2px 4px rgba(40, 40, 60, 0.12);
+  white-space: nowrap;
+}
+
+.sticky {
+  position: absolute;
+  width: 94px;
+  padding: 7px 8px 9px;
+  font-family: var(--hand);
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: #3a3526;
+  box-shadow: 2px 4px 8px rgba(40, 40, 60, 0.18);
+  transform-origin: center;
+}
+
+.sticky[data-tone="0"] {
+  background: #ffe48a;
+}
+
+.sticky[data-tone="1"] {
+  background: #ffd1e0;
+}
+
+.sticky[data-tone="2"] {
+  background: #c9e8ff;
+}
+
+.sticky[data-tone="big"] {
+  background: #d8f7d0;
+}
+
+.stickyBig {
+  width: 122px;
+  font-size: 11px;
+}
+
+.stickyHead {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+  color: #6e6a52;
+  margin-bottom: 2px;
+}
+
+.padSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.padArrow {
+  fill: none;
+  stroke: #3a3f8f;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
+
+.pencil {
+  position: absolute;
+  width: 7px;
+  height: 58px;
+  border-radius: 4px;
+  background: linear-gradient(to bottom, #f4f4f6 0%, #e2e2e8 84%, #c9a96d 91%, #6b5532 100%);
+  box-shadow: 1px 2px 5px rgba(40, 40, 60, 0.3);
+  transform: translate(-1px, -56px) rotate(34deg);
+  transform-origin: bottom left;
+  transition: left 0.45s cubic-bezier(0.4, 0, 0.2, 1), top 0.45s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+}
+
+/* Scribble wiggle while writing on a note */
+.pencil[data-writing] {
+  animation: scribble 0.16s ease-in-out infinite alternate;
+}
+
+@keyframes scribble {
+  from {
+    transform: translate(-2px, -56px) rotate(31deg);
+  }
+
+  to {
+    transform: translate(1px, -55px) rotate(37deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pencil[data-writing] {
+    animation: none;
+  }
+}
+
+/* ── Overlays ── */
+
+.hero {
+  position: fixed;
+  left: clamp(1.25rem, 7vw, 7rem);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  max-width: 540px;
+  padding: 2.5rem;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 30% 50%, rgba(8, 10, 25, 0.88), rgba(8, 10, 25, 0.55) 65%, transparent);
+}
+
+/* Entrance: each line rises out of a blur, staggered via --d */
+@keyframes heroRise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+    filter: blur(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.heroEyebrow {
+  margin: 0 0 1rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--amber);
+  animation: heroRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0s);
+}
+
+.heroName {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: clamp(2.4rem, 6vw, 4.2rem);
+  line-height: 1.05;
+}
+
+/* Name words rise out of an overflow mask */
+.heroWord {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.08em;
+  margin-right: 0.26em;
+}
+
+.heroWord:last-child {
+  margin-right: 0;
+}
+
+.heroWordInner {
+  display: inline-block;
+  animation: wordRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0s);
+}
+
+@keyframes wordRise {
+  from {
+    transform: translateY(115%) rotate(3deg);
+  }
+
+  to {
+    transform: translateY(0) rotate(0);
+  }
+}
+
+.heroTagline {
+  margin: 1rem 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  color: #cdd5f5;
+  animation: heroRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0s);
+}
+
+.heroIntro {
+  margin: 1rem 0 0;
+  max-width: 46ch;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: var(--dim);
+  animation: heroRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0s);
+}
+
+.heroHint {
+  margin: 1.8rem 0 0;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--dim);
+  animation:
+    heroRise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both,
+    hintPulse 2.6s ease-in-out var(--d, 0s) infinite;
+  animation-delay: var(--d, 0s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroEyebrow,
+  .heroWordInner,
+  .heroTagline,
+  .heroIntro,
+  .heroHint {
+    animation: none;
+  }
+}
+
+@keyframes hintPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroHint {
+    animation: none;
+  }
+}
+
+.contact {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 15;
+  width: min(560px, calc(100vw - 2.5rem));
+  padding: clamp(1.8rem, 4vw, 3rem);
+  border-radius: 24px;
+  text-align: center;
+  background: rgba(10, 13, 30, 0.78);
+  border: 1px solid rgba(141, 150, 189, 0.25);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.contactEyebrow {
+  margin: 0 0 0.9rem;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.contactTitle {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  line-height: 1.15;
+}
+
+.contactBody {
+  margin: 1rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--dim);
+}
+
+.contactEmail {
+  display: inline-block;
+  margin-top: 1.4rem;
+  font-family: var(--mono);
+  font-size: clamp(0.95rem, 2.4vw, 1.2rem);
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 2px solid var(--amber);
+  padding-bottom: 0.2rem;
+  transition: color 0.2s ease;
+}
+
+.contactEmail:hover {
+  color: var(--amber);
+}
+
+.contactSocials {
+  list-style: none;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1.4rem;
+  margin: 1.6rem 0 0;
+  padding: 0;
+}
+
+.contactSocials a {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.contactSocials a:hover {
+  color: var(--ink);
+}
+
+/* ── HUD ── */
+
+.progressHairline {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 20;
+  transform-origin: left;
+  background: linear-gradient(90deg, #61afef, #ffb454);
+  pointer-events: none;
+}
+
+.brandTag {
+  position: fixed;
+  top: clamp(1rem, 3vh, 1.8rem);
+  left: clamp(1rem, 3vw, 2rem);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  pointer-events: none;
+}
+
+.brandName {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.brandRole {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.phaseTag {
+  position: fixed;
+  left: clamp(1rem, 3vw, 2rem);
+  bottom: clamp(1rem, 3.5vh, 2rem);
+  z-index: 20;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  color: var(--dim);
+  pointer-events: none;
+}
+
+/* ── Mobile panels (the screens, readable) ── */
+
+.mobilePanel {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 4.5rem 1rem 5rem;
+  pointer-events: none;
+  background: radial-gradient(110% 80% at 50% 50%, rgba(7, 9, 22, 0.78), rgba(7, 9, 22, 0.35));
+  transition: opacity 0.25s ease;
+}
+
+.mobileIdeBox {
+  position: relative;
+  width: min(92vw, 560px);
+  height: min(60vh, 440px);
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(124, 199, 255, 0.25);
+  box-shadow: 0 0 60px rgba(97, 175, 239, 0.22);
+}
+
+/* Readable IDE at panel size: no sidebar, bigger type, wrapped code */
+.mobileIdeBox .ideSidebar {
+  display: none;
+}
+
+.mobileIdeBox .ideTitlebar {
+  height: 30px;
+  gap: 6px;
+  padding: 0 12px;
+}
+
+.mobileIdeBox .light {
+  width: 10px;
+  height: 10px;
+}
+
+.mobileIdeBox .ideTitle {
+  font-size: 10px;
+}
+
+.mobileIdeBox .ideTabs {
+  height: 28px;
+}
+
+.mobileIdeBox .ideTab {
+  padding: 0 12px;
+  font-size: 10px;
+}
+
+.mobileIdeBox .code {
+  font-size: 11.5px;
+  line-height: 1.65;
+  padding: 12px 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mobileIdeBox .codeLine {
+  /* Flex would wrap each token as its own column — block flow lets the
+     tokens wrap inline like real code. */
+  display: block;
+  padding: 0 12px;
+}
+
+.mobileIdeBox .lineNo {
+  display: inline-block;
+  width: 20px;
+  margin-right: 10px;
+}
+
+.mobileIdeBox .caret {
+  width: 5px;
+  height: 12px;
+}
+
+.mobileIdeBox .terminal {
+  height: 96px;
+  padding: 8px 14px;
+  font-size: 10.5px;
+}
+
+.mobilePadFrame {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(141, 150, 189, 0.3);
+  box-shadow: 0 0 50px rgba(255, 214, 160, 0.18);
+}
+
+/* PadScreen is absolute-positioned on a 380×270 design canvas — scale it */
+.mobilePadBox {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 380px;
+  height: 270px;
+  transform-origin: top left;
+}
+
+.mobileCaption {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+/* ── Viewfinder cursor ── */
+
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .root,
+  .root a,
+  .root button {
+    cursor: none;
+  }
+}
+
+.cursorDot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--amber);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.cursorFrame {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  width: 30px;
+  height: 30px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.cursorFrame span {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid rgba(232, 236, 255, 0.85);
+  transition: border-color 0.2s ease;
+}
+
+.cursorFrame[data-hover="true"] span {
+  border-color: var(--amber);
+}
+
+.cornerTL {
+  top: 0;
+  left: 0;
+  border-right: none !important;
+  border-bottom: none !important;
+}
+
+.cornerTR {
+  top: 0;
+  right: 0;
+  border-left: none !important;
+  border-bottom: none !important;
+}
+
+.cornerBL {
+  bottom: 0;
+  left: 0;
+  border-right: none !important;
+  border-top: none !important;
+}
+
+.cornerBR {
+  bottom: 0;
+  right: 0;
+  border-left: none !important;
+  border-top: none !important;
+}
+
+/* ── Responsive & a11y ── */
+
+.root :focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (max-width: 720px) {
+  .hero {
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: calc(100vw - 2rem);
+    padding: 1.6rem;
+    background: rgba(8, 10, 25, 0.82);
+  }
+
+  .phaseTag {
+    font-size: 0.6rem;
+  }
+}

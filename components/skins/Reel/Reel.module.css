@@ -31,7 +31,7 @@
 
 .pinCounter {
   position: absolute;
-  bottom: 32px;
+  bottom: 64px;
   left: 32px;
   z-index: 5;
   display: grid;
@@ -57,6 +57,124 @@
 
 /* ─────────── Hero (full-screen intro) ─────────── */
 
+/* ─────────── Cinema chrome ─────────── */
+
+.cinema {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.letterboxTop,
+.letterboxBottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 44px;
+  background: #050505;
+}
+
+.letterboxTop {
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+}
+
+.letterboxBottom {
+  bottom: 0;
+}
+
+.slate {
+  font-family: var(--font-mono-jb), ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--reel-ink-faint);
+}
+
+.timecode {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono-jb), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--reel-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.timecodeDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--reel-accent);
+  animation: reelTcBlink 1.4s steps(1) infinite;
+}
+
+@keyframes reelTcBlink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Film grain — animated SVG turbulence, stepped like real stock. */
+.grain {
+  position: absolute;
+  inset: -120px;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: reelGrain 0.9s steps(4) infinite;
+}
+
+@keyframes reelGrain {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-44px, 30px);
+  }
+  50% {
+    transform: translate(30px, -52px);
+  }
+  75% {
+    transform: translate(-24px, -36px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 58%,
+    rgba(0, 0, 0, 0.42) 100%
+  );
+}
+
+@media (max-width: 720px) {
+  .letterboxTop,
+  .letterboxBottom {
+    height: 30px;
+  }
+
+  .slate {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grain,
+  .timecodeDot {
+    animation: none;
+  }
+}
+
 .hero {
   min-height: 100vh;
   padding: 96px 48px 64px;
@@ -79,6 +197,7 @@
   text-transform: uppercase;
   color: var(--reel-ink-soft);
   margin: 0;
+  animation: reelHeroFade 0.9s ease-out 0.1s both;
 }
 
 .heroName {
@@ -91,6 +210,39 @@
   color: var(--reel-ink);
 }
 
+/* Title-card entrance — the name rises out of a clipped line like a main
+   title, then the supporting lines fade in. */
+.heroMask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em; /* keep descenders inside the clip */
+}
+
+.heroMaskInner {
+  display: inline-block;
+  animation: reelTitleRise 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+
+@keyframes reelTitleRise {
+  from {
+    transform: translateY(112%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes reelHeroFade {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .heroTagline {
   font-family: var(--font-fraunces), Georgia, serif;
   font-style: italic;
@@ -100,6 +252,7 @@
   color: var(--reel-accent);
   margin: 0;
   max-width: 720px;
+  animation: reelHeroFade 0.9s ease-out 0.7s both;
 }
 
 .heroIntro {
@@ -108,6 +261,7 @@
   color: var(--reel-ink-soft);
   margin: 8px 0 0;
   max-width: 640px;
+  animation: reelHeroFade 0.9s ease-out 0.85s both;
 }
 
 .heroAvailability {
@@ -116,6 +270,7 @@
   letter-spacing: 0.06em;
   color: var(--reel-accent);
   margin: 8px 0 0;
+  animation: reelHeroFade 0.9s ease-out 1s both;
 }
 
 .socials {
@@ -143,7 +298,7 @@
 
 .heroScrollHint {
   position: absolute;
-  bottom: 32px;
+  bottom: 64px;
   left: 50%;
   transform: translateX(-50%);
   font-family: var(--font-mono-jb), ui-monospace, monospace;
@@ -753,11 +908,110 @@
 
 .footer {
   background: var(--reel-bg-footer);
-  padding: 96px 48px;
+  padding: 72px 48px 96px;
   display: grid;
   justify-items: center;
   text-align: center;
   gap: 24px;
+  overflow: hidden;
+}
+
+/* End credits — two counter-scrolling rows of giant type, tilted like a
+   film strip running off the table. */
+.credits {
+  width: 100vw;
+  margin: 0 -48px 40px;
+  transform: rotate(-2deg) scale(1.04);
+  display: grid;
+  gap: 4px;
+}
+
+.creditsRow {
+  overflow: hidden;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}
+
+.creditsTrack {
+  display: inline-flex;
+  will-change: transform;
+}
+
+.creditsRowA .creditsTrack {
+  animation: reelCreditsLeft 38s linear infinite;
+}
+
+.creditsRowB .creditsTrack {
+  animation: reelCreditsRight 46s linear infinite;
+}
+
+.creditsSegment {
+  display: inline-flex;
+}
+
+.creditsWord {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: clamp(64px, 10vw, 150px);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  font-weight: 420;
+}
+
+.creditsRowA .creditsWord {
+  color: var(--reel-ink);
+}
+
+.creditsRowA .creditsWord:nth-child(even) {
+  font-style: italic;
+  color: var(--reel-accent);
+}
+
+.creditsRowB .creditsWord {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--reel-ink-faint);
+}
+
+.creditsRowB .creditsWord:nth-child(even) {
+  -webkit-text-stroke-color: var(--reel-accent);
+}
+
+.creditsWord::after {
+  content: "·";
+  margin: 0 0.35em;
+  color: var(--reel-ink-faint);
+  font-style: normal;
+  -webkit-text-stroke: 0;
+}
+
+@keyframes reelCreditsLeft {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes reelCreditsRight {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .creditsRowA .creditsTrack,
+  .creditsRowB .creditsTrack {
+    animation: none;
+    transform: none;
+  }
+
+  .credits {
+    transform: none;
+  }
 }
 
 .footerLine {
@@ -858,7 +1112,7 @@
     font-size: clamp(26px, 8vw, 48px);
   }
   .pinCounter {
-    bottom: 18px;
+    bottom: 44px;
     left: 18px;
   }
   .pinCounterIndex {

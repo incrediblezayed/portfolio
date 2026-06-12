@@ -457,8 +457,8 @@ function Footer() {
   return (
     <footer className={styles.footer}>
       <p>
-        © {new Date().getFullYear()} {profile.name}. Six skins, same content.
-        Try the others.
+        © {new Date().getFullYear()} {profile.name}. Same content in every
+        skin. Try the others.
       </p>
     </footer>
   );

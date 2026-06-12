@@ -92,6 +92,14 @@
 /* ─────────── Panels (each 100vw) ─────────── */
 
 .panel {
+  /* Depth: each frame eases toward full scale/brightness as it reaches
+     center stage. --strip-p is set inline on .strip every scroll frame;
+     --i is the panel's own index. */
+  --d: calc(var(--strip-p, 0) - var(--i, 0));
+  --ad: min(max(var(--d), calc(-1 * var(--d))), 1);
+  transform: scale(calc(1 - var(--ad) * 0.045));
+  opacity: calc(1 - var(--ad) * 0.3);
+
   /* Hard-pin every panel to exactly one viewport wide, one viewport tall.
      Multiple width constraints + overflow:hidden prevent any content from
      bleeding horizontally — which was causing the last panel to appear to
@@ -112,26 +120,27 @@
   overflow: hidden;
 }
 
-/* Tiny "frame ticks" on top/bottom edges = filmstrip ornament */
+/* Filmstrip sprocket perforations on top/bottom edges */
 .panel::before,
 .panel::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
-  height: 12px;
-  background-image: repeating-linear-gradient(
-    to right,
-    var(--hr-rule) 0,
-    var(--hr-rule) 8px,
-    transparent 8px,
-    transparent 24px
+  height: 18px;
+  background-image: radial-gradient(
+    7px 5px at center,
+    var(--hr-fg) 0 97%,
+    transparent 100%
   );
-  opacity: 0.5;
+  background-size: 30px 18px;
+  background-repeat: repeat-x;
+  opacity: 0.14;
   pointer-events: none;
+  z-index: 2;
 }
-.panel::before { top: 0; }
-.panel::after  { bottom: 0; }
+.panel::before { top: 10px; }
+.panel::after  { bottom: 10px; }
 
 /* ─────────── Page hero (full-page section before .outer) ─────────── */
 
@@ -1050,4 +1059,52 @@
   --hr-fg-faint: #999;
   --hr-rule: rgba(0, 0, 0, 0.12);
   --hr-accent: #c4541a;
+}
+
+
+/* ─────────── Ghost frame numerals (parallax layer) ─────────── */
+
+.ghostNum {
+  position: absolute;
+  top: 50%;
+  right: 2vw;
+  transform: translateY(-50%) translateX(calc(var(--d, 0) * -14vw));
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(220px, 36vw, 540px);
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(250, 250, 250, 0.09);
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+
+.casePanel .ghostNum {
+  -webkit-text-stroke-color: color-mix(
+    in srgb,
+    var(--case-accent, var(--hr-accent)) 22%,
+    transparent
+  );
+}
+
+/* Keep panel content above the ghost layer */
+.panel > :not(.ghostNum) {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 900px) {
+  /* Strip flips to vertical flow on small screens — no pan, no parallax. */
+  .panel {
+    transform: none;
+    opacity: 1;
+  }
+
+  .ghostNum {
+    font-size: 180px;
+    right: -8vw;
+    transform: translateY(-50%);
+  }
 }

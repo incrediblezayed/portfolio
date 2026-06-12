@@ -109,8 +109,8 @@ function Sidebar() {
       <div className={styles.sideTip}>
         <p className={styles.sideTipLabel}>Tip</p>
         <p>
-          This is one of fifteen skins. Press <kbd>1</kbd> for the canonical Decision
-          Log.
+          Every skin here reads the same content. Press <kbd>2</kbd> for the
+          canonical Decision Log.
         </p>
       </div>
     </aside>
@@ -146,7 +146,7 @@ function Intro() {
       </CodeBlock>
 
       <Callout tone="note" title="What this site is">
-        Six case studies, one profile, fifteen visual treatments. The data lives in
+        Three case studies, one profile, a dozen-odd visual treatments. The data lives in
         one place. Each skin is just a different lens on the same calls.
       </Callout>
     </article>
@@ -387,7 +387,7 @@ function Foot() {
   return (
     <footer className={styles.foot}>
       <p>
-        Built with Next.js · Same data, fifteen skins · © {new Date().getFullYear()}{" "}
+        Built with Next.js · Same data, every skin · © {new Date().getFullYear()}{" "}
         {profile.name}
       </p>
     </footer>

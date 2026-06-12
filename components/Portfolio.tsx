@@ -6,42 +6,30 @@ import { useTheme } from "./ThemeProvider";
 import type { ThemeId } from "@/lib/types";
 
 // Each skin is code-split into its own chunk via next/dynamic. Only the active
-// theme's chunk loads — the initial bundle no longer ships all 31 skins (and
-// their three.js / motion / animejs deps) up front. SSR stays on (default), so
-// the active skin is still server-rendered for SEO and first paint.
+// theme's chunk loads — the initial bundle doesn't ship every skin (or their
+// three.js / motion / animejs deps) up front. SSR stays on (default), so the
+// active skin is still server-rendered for SEO and first paint.
 //
 // The Record<ThemeId, …> shape makes a missing/renamed theme a compile error,
 // keeping this map in lockstep with the ThemeId union.
 const SKINS: Record<ThemeId, ComponentType> = {
+  signature: dynamic(() => import("./skins/Signature").then((m) => m.Signature)),
   decisionlog: dynamic(() => import("./skins/DecisionLog").then((m) => m.DecisionLog)),
-  editorial: dynamic(() => import("./skins/Editorial").then((m) => m.Editorial)),
-  twocolumn: dynamic(() => import("./skins/TwoColumns").then((m) => m.TwoColumns)),
-  changelog: dynamic(() => import("./skins/Changelog").then((m) => m.Changelog)),
-  terminal: dynamic(() => import("./skins/Terminal").then((m) => m.Terminal)),
   readingroom: dynamic(() => import("./skins/ReadingRoom").then((m) => m.ReadingRoom)),
+  threltedocs: dynamic(() => import("./skins/ThrelteDocs").then((m) => m.ThrelteDocs)),
+  twocolumn: dynamic(() => import("./skins/TwoColumns").then((m) => m.TwoColumns)),
+  terminal: dynamic(() => import("./skins/Terminal").then((m) => m.Terminal)),
+  issueboard: dynamic(() => import("./skins/IssueBoard").then((m) => m.IssueBoard)),
   reel: dynamic(() => import("./skins/Reel").then((m) => m.Reel)),
   horizontalreel: dynamic(() => import("./skins/HorizontalReel").then((m) => m.HorizontalReel)),
-  scene: dynamic(() => import("./skins/Scene").then((m) => m.Scene)),
-  constellation: dynamic(() => import("./skins/Constellation").then((m) => m.Constellation)),
-  orbitlab: dynamic(() => import("./skins/OrbitLab").then((m) => m.OrbitLab)),
-  atelier: dynamic(() => import("./skins/Atelier").then((m) => m.Atelier)),
-  peachstudio: dynamic(() => import("./skins/PeachStudio").then((m) => m.PeachStudio)),
-  threltedocs: dynamic(() => import("./skins/ThrelteDocs").then((m) => m.ThrelteDocs)),  issueboard: dynamic(() => import("./skins/IssueBoard").then((m) => m.IssueBoard)),
-  bookshelf: dynamic(() => import("./skins/Bookshelf").then((m) => m.Bookshelf)),
   keynote: dynamic(() => import("./skins/Keynote").then((m) => m.Keynote)),
-  interactlab: dynamic(() => import("./skins/InteractLab").then((m) => m.InteractLab)),  magnetictype: dynamic(() => import("./skins/MagneticType").then((m) => m.MagneticType)),
-  glitchreel: dynamic(() => import("./skins/GlitchReel").then((m) => m.GlitchReel)),
-  fieldreport: dynamic(() => import("./skins/FieldReport").then((m) => m.FieldReport)),
-  prose: dynamic(() => import("./skins/Prose").then((m) => m.Prose)),
-  gates: dynamic(() => import("./skins/Gates").then((m) => m.Gates)),
-  inkflow: dynamic(() => import("./skins/InkFlow").then((m) => m.InkFlow)),
-  aurora: dynamic(() => import("./skins/Aurora").then((m) => m.Aurora)),  holowire: dynamic(() => import("./skins/HoloWire").then((m) => m.HoloWire)),
-  shockwave: dynamic(() => import("./skins/Shockwave").then((m) => m.Shockwave)),
-  aipromptbox: dynamic(() => import("./skins/AIPromptbox").then((m) => m.AIPromptbox)),
+  scene: dynamic(() => import("./skins/Scene").then((m) => m.Scene)),
+  worldline: dynamic(() => import("./skins/Worldline").then((m) => m.Worldline)),
+  desk: dynamic(() => import("./skins/Desk").then((m) => m.Desk)),
 };
 
 export function Portfolio() {
   const { theme } = useTheme();
-  const Skin = SKINS[theme] ?? SKINS.decisionlog;
+  const Skin = SKINS[theme] ?? SKINS.signature;
   return <Skin />;
 }

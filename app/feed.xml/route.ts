@@ -31,7 +31,7 @@ export async function GET() {
       return [
         "    <item>",
         `      <title>${escapeXml(entry.title)}</title>`,
-        `      <link>${SITE_URL}/?theme=changelog#${escapeXml(slug)}</link>`,
+        `      <link>${SITE_URL}/#${escapeXml(slug)}</link>`,
         `      <guid isPermaLink="false">${SITE_URL}/changelog/${escapeXml(slug)}</guid>`,
         `      <pubDate>${pubDateFromYyyyMm(entry.date)}</pubDate>`,
         `      <description>${escapeXml(description)}</description>`,

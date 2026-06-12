@@ -18,11 +18,13 @@ import { useScrollProgress } from "@/lib/useScrollProgress";
 import { brandStyle } from "@/lib/brand";
 import { useTheme } from "../../ThemeProvider";
 import type { CSSProperties } from "react";
+import { useEffect, useRef } from "react";
 import styles from "./Reel.module.css";
 
 export function Reel() {
   return (
     <div className={styles.root}>
+      <CinemaChrome />
       <Hero />
       {cases.map((c, i) => (
         <Chapter key={c.id} caseStudy={c} index={i} />
@@ -32,6 +34,67 @@ export function Reel() {
       <ToolkitSection />
       <ProjectsSection />
       <Footer />
+    </div>
+  );
+}
+
+/* ─────────── Cinema chrome — letterbox bars, timecode, grain ─────────── */
+
+/**
+ * Fixed projection-room chrome over the whole reel: letterbox bars top and
+ * bottom, a slate line top-left, and a timecode top-right that advances with
+ * scroll (24fps over a fictional 4-minute runtime). Timecode writes straight
+ * to the DOM from a rAF'd scroll listener — no React re-renders.
+ */
+function CinemaChrome() {
+  const tcRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    let rafId: number | null = null;
+    const update = () => {
+      rafId = null;
+      const el = tcRef.current;
+      if (!el) return;
+      const doc = document.documentElement;
+      const total = doc.scrollHeight - globalThis.innerHeight;
+      const p = total > 0 ? doc.scrollTop / total : 0;
+      const totalFrames = Math.round(p * 4 * 60 * 24); // 4 min @ 24fps
+      const f = totalFrames % 24;
+      const s = Math.floor(totalFrames / 24) % 60;
+      const m = Math.floor(totalFrames / (24 * 60));
+      const pad = (n: number) => String(n).padStart(2, "0");
+      el.textContent = `00:${pad(m)}:${pad(s)}:${pad(f)}`;
+    };
+    const onScroll = () => {
+      rafId ??= requestAnimationFrame(update);
+    };
+    update();
+    globalThis.addEventListener("scroll", onScroll, { passive: true });
+    globalThis.addEventListener("resize", onScroll);
+    return () => {
+      globalThis.removeEventListener("scroll", onScroll);
+      globalThis.removeEventListener("resize", onScroll);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  return (
+    <div className={styles.cinema} aria-hidden="true">
+      <div className={styles.letterboxTop}>
+        <span className={styles.slate}>
+          {profile.name} — a portfolio in four acts
+        </span>
+        <span className={styles.timecode}>
+          <span className={styles.timecodeDot} />
+          <span ref={tcRef}>00:00:00:00</span>
+        </span>
+      </div>
+      <div className={styles.letterboxBottom} />
+      <div className={styles.grain} />
+      <div className={styles.vignette} />
     </div>
   );
 }
@@ -100,7 +163,11 @@ function Hero() {
         <span aria-hidden="true">·</span>
         <span>{profile.currentRole}</span>
       </p>
-      <h1 className={styles.heroName}>{profile.name}</h1>
+      <h1 className={styles.heroName}>
+        <span className={styles.heroMask}>
+          <span className={styles.heroMaskInner}>{profile.name}</span>
+        </span>
+      </h1>
       <p className={styles.heroTagline}>{profile.tagline}</p>
       <p className={styles.heroIntro}>{profile.intro}</p>
       <p className={styles.heroAvailability}>
@@ -490,11 +557,46 @@ function ProjectGroupBlock({ group }: Readonly<{ group: ProjectGroup }>) {
   );
 }
 
+function CreditsMarquee() {
+  const row = (cls: string, words: string[]) => (
+    <div className={`${styles.creditsRow} ${cls}`} aria-hidden="true">
+      <div className={styles.creditsTrack}>
+        {Array.from({ length: 2 }, (_, i) => (
+          <span key={i} className={styles.creditsSegment}>
+            {words.map((w, j) => (
+              <span key={`${w}-${j}`} className={styles.creditsWord}>
+                {w}
+              </span>
+            ))}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <div className={styles.credits}>
+      {row(styles.creditsRowA, [
+        "Let’s talk",
+        "Roll credits",
+        "Let’s talk",
+        "Roll credits",
+      ])}
+      {row(styles.creditsRowB, [
+        "Hassan Ansari",
+        "Mumbai",
+        "Hassan Ansari",
+        "Mumbai",
+      ])}
+    </div>
+  );
+}
+
 function Footer() {
   return (
     <footer className={styles.footer}>
+      <CreditsMarquee />
       <p className={styles.footerLine}>
-        Six skins, same content. You scrolled the cinematic one.
+        Every skin tells the same story. You scrolled the cinematic one.
       </p>
       <ul className={styles.socials}>
         <li>

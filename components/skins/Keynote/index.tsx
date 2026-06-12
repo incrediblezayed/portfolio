@@ -4,7 +4,7 @@ import { cases, philosophy, profile, toolkit } from "@/content";
 import { readCanonical, readOptionCanonical } from "@/lib/caseVoice";
 import type { Case } from "@/lib/types";
 import { animate, stagger } from "animejs";
-import { motion, useScroll, useTransform } from "motion/react";
+import { motion, useScroll, useSpring, useTransform } from "motion/react";
 import type { CSSProperties } from "react";
 import { useEffect, useMemo, useRef } from "react";
 import styles from "./Keynote.module.css";
@@ -32,8 +32,40 @@ export function Keynote() {
       ))}
       <Operating />
       <Toolkit />
+      <OneMoreThing />
       <Closer />
     </main>
+  );
+}
+
+/* ─────────── "one more thing" interstitial ─────────── */
+
+/**
+ * The classic black-slide beat before the closer. Scroll-driven: the line
+ * fades and settles into place as the dark stage fills the viewport.
+ */
+function OneMoreThing() {
+  return (
+    <section className={styles.oneMore} aria-label="One more thing">
+      <motion.p
+        className={styles.oneMoreLine}
+        initial={{ opacity: 0, scale: 0.92, filter: "blur(6px)" }}
+        whileInView={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+        viewport={{ once: true, amount: 0.6 }}
+        transition={{ duration: 1.1, ease: EASE_OUT_EXPO }}
+      >
+        One more thing<span className={styles.oneMoreDot}>.</span>
+      </motion.p>
+      <motion.p
+        className={styles.oneMoreSub}
+        initial={{ opacity: 0, y: 14 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.6 }}
+        transition={{ duration: 0.7, ease: EASE_OUT_EXPO, delay: 0.7 }}
+      >
+        I take the hard calls personally.
+      </motion.p>
+    </section>
   );
 }
 
@@ -209,46 +241,14 @@ function Hero() {
     target: heroRef,
     offset: ["start start", "end start"],
   });
-  // Orb dives down + scales as you scroll past hero
-  const orbY = useTransform(scrollYProgress, [0, 1], [0, 220]);
-  const orbScale = useTransform(scrollYProgress, [0, 1], [1, 1.18]);
-  const orbRotate = useTransform(scrollYProgress, [0, 1], [0, 90]);
-  const productY = useTransform(scrollYProgress, [0, 1], [0, -60]);
-
-  // Cursor tilt — gentle parallax on hero
-  const productRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (globalThis.window === undefined) return;
-    if (globalThis.matchMedia?.("(hover: none)").matches) return;
-    const el = productRef.current;
-    if (!el) return;
-    let rafId: number | null = null;
-    let tx = 0;
-    let ty = 0;
-    let cx = 0;
-    let cy = 0;
-    const onMove = (e: MouseEvent) => {
-      const rect = el.getBoundingClientRect();
-      tx = (e.clientX - rect.left - rect.width / 2) / rect.width;
-      ty = (e.clientY - rect.top - rect.height / 2) / rect.height;
-      rafId ??= requestAnimationFrame(tick);
-    };
-    const tick = () => {
-      rafId = null;
-      cx += (tx - cx) * 0.12;
-      cy += (ty - cy) * 0.12;
-      el.style.setProperty("--tilt-x", `${cy * -6}deg`);
-      el.style.setProperty("--tilt-y", `${cx * 6}deg`);
-      if (Math.abs(tx - cx) > 0.001 || Math.abs(ty - cy) > 0.001) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-    globalThis.addEventListener("mousemove", onMove);
-    return () => {
-      globalThis.removeEventListener("mousemove", onMove);
-      if (rafId !== null) cancelAnimationFrame(rafId);
-    };
-  }, []);
+  // Gentle spring-smoothed parallax on the "Currently" card. The orb is
+  // CSS-animated instead of scroll-bound — per-frame transforms on a heavily
+  // blurred layer were the source of visible scroll glitches.
+  const productY = useSpring(useTransform(scrollYProgress, [0, 1], [0, -48]), {
+    stiffness: 120,
+    damping: 24,
+    mass: 0.4,
+  });
 
   return (
     <section ref={heroRef} className={styles.hero} id="hero">
@@ -296,7 +296,6 @@ function Hero() {
       </motion.div>
 
       <motion.div
-        ref={productRef}
         className={styles.heroProductShot}
         style={{ y: productY }}
         aria-hidden="true"
@@ -308,10 +307,7 @@ function Hero() {
             <p className={styles.productSpecMeta}>{profile.location}</p>
           </div>
         </div>
-        <motion.div
-          className={styles.heroOrb}
-          style={{ y: orbY, scale: orbScale, rotate: orbRotate }}
-        />
+        <div className={styles.heroOrb} />
       </motion.div>
     </section>
   );
@@ -338,37 +334,46 @@ function CaseLaunch({
     target: sectionRef,
     offset: ["start end", "end start"],
   });
+  // Spring-smooth the raw scroll position so every driven value inherits a
+  // little inertia — scrubbing feels engineered instead of strapped to the
+  // wheel. Tuned tight enough that it never lags a fast scroll noticeably.
+  const p = useSpring(scrollYProgress, {
+    stiffness: 140,
+    damping: 26,
+    mass: 0.5,
+  });
 
   // Sticky pins between scrollProgress ≈ 0.33 → 0.67 (section 200vh + 100vh viewport).
-  // Empty card enters → eyebrow + title reveal inside card → card opens into a full
-  // page on continued scroll → rest of content (sub/specs/metrics/foot) cascades in
-  // inside the full page → full page scrolls out.
-  const stageWidth = useTransform(scrollYProgress, [0.44, 0.5], ["86%", "100%"]);
-  const stageHeight = useTransform(scrollYProgress, [0.44, 0.5], ["72vh", "100vh"]);
-  const stageRadius = useTransform(scrollYProgress, [0.44, 0.5], [28, 0]);
+  // The stage is ALWAYS full-bleed in layout; it grows via transform scale +
+  // border-radius only. Animating width/height re-wrapped the text on every
+  // scroll frame — this version never reflows, so the fill is butter.
+  const stageScale = useTransform(p, [0.28, 0.52], [0.86, 1]);
+  const stageRadius = useTransform(p, [0.28, 0.52], [40, 0]);
   const stageShadow = useTransform(
-    scrollYProgress,
-    [0.44, 0.5],
+    p,
+    [0.42, 0.56],
     [
-      "0 32px 90px rgba(29,29,31,0.22), 0 0 0 1px rgba(0,0,0,0.04)",
-      "0 0 0 rgba(0,0,0,0)",
+      // The pinned stage glows in the dark room with the case's own brand
+      // color; the bloom fades out as the stage expands to full bleed.
+      `0 0 140px ${accent}59, 0 32px 90px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.10)`,
+      `0 0 0px ${accent}00, 0 0 0 rgba(0,0,0,0), 0 0 0 1px rgba(255,255,255,0)`,
     ],
   );
 
   // Eyebrow + title reveal inside the card, before it opens.
-  const eyebrowO = useTransform(scrollYProgress, [0.3, 0.36], [0, 1]);
-  const eyebrowY = useTransform(scrollYProgress, [0.3, 0.36], [16, 0]);
-  const titleO = useTransform(scrollYProgress, [0.34, 0.42], [0, 1]);
-  const titleY = useTransform(scrollYProgress, [0.34, 0.42], [40, 0]);
+  const eyebrowO = useTransform(p, [0.3, 0.36], [0, 1]);
+  const eyebrowY = useTransform(p, [0.3, 0.36], [16, 0]);
+  const titleO = useTransform(p, [0.34, 0.42], [0, 1]);
+  const titleY = useTransform(p, [0.34, 0.42], [40, 0]);
   // Sub + specs + metrics + foot cascade in after the card opens to full page.
-  const subO = useTransform(scrollYProgress, [0.52, 0.57], [0, 1]);
-  const subY = useTransform(scrollYProgress, [0.52, 0.57], [22, 0]);
-  const specsO = useTransform(scrollYProgress, [0.56, 0.61], [0, 1]);
-  const specsY = useTransform(scrollYProgress, [0.56, 0.61], [28, 0]);
-  const metricsO = useTransform(scrollYProgress, [0.6, 0.65], [0, 1]);
-  const metricsY = useTransform(scrollYProgress, [0.6, 0.65], [24, 0]);
-  const footO = useTransform(scrollYProgress, [0.64, 0.69], [0, 1]);
-  const footY = useTransform(scrollYProgress, [0.64, 0.69], [20, 0]);
+  const subO = useTransform(p, [0.52, 0.57], [0, 1]);
+  const subY = useTransform(p, [0.52, 0.57], [22, 0]);
+  const specsO = useTransform(p, [0.56, 0.61], [0, 1]);
+  const specsY = useTransform(p, [0.56, 0.61], [28, 0]);
+  const metricsO = useTransform(p, [0.6, 0.65], [0, 1]);
+  const metricsY = useTransform(p, [0.6, 0.65], [24, 0]);
+  const footO = useTransform(p, [0.64, 0.69], [0, 1]);
+  const footY = useTransform(p, [0.64, 0.69], [20, 0]);
 
   return (
     <section
@@ -381,8 +386,7 @@ function CaseLaunch({
         <motion.div
           className={styles.launchStage}
           style={{
-            width: stageWidth,
-            height: stageHeight,
+            scale: stageScale,
             borderRadius: stageRadius,
             boxShadow: stageShadow,
           }}
