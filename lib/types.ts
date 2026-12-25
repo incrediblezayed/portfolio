@@ -2,15 +2,9 @@ export type ThemeId =
   | "redline"
   | "signature"
   | "decisionlog"
-  | "readingroom"
-  | "threltedocs"
   | "twocolumn"
   | "terminal"
   | "issueboard"
-  | "reel"
-  | "horizontalreel"
-  | "keynote"
-  | "scene"
   | "worldline"
   | "desk";
 

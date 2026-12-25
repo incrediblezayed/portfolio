@@ -8,12 +8,11 @@ import {
   useMediaQuery,
   useScrollProgress,
 } from "@/lib/useScrollProgress";
-import { Billboard, ContactShadows, Html, RoundedBox } from "@react-three/drei";
+import { Billboard, Html, RoundedBox } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import type { RefObject } from "react";
 import {
   Suspense,
-  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -23,6 +22,7 @@ import {
 } from "react";
 import * as THREE from "three";
 import styles from "./Desk.module.css";
+import { makeGlowTexture, MonitorBody, StaticRoom } from "./Set";
 
 /**
  * The Desk: one continuous camera shot through a real 3D room.
@@ -744,14 +744,6 @@ function CameraRig({
   return null;
 }
 
-/* ─────────── Materials shared with the frame loop ─────────── */
-
-const PERSON_MAT = new THREE.MeshStandardMaterial({
-  color: "#11152c",
-  roughness: 0.9,
-  transparent: true,
-});
-
 /* ─────────── The room ─────────── */
 
 function Room({
@@ -777,7 +769,7 @@ function Room({
 }>) {
   return (
     <group>
-      <StaticRoom />
+      <StaticRoom lite={!screensLive} />
       <Monitor
         ideSub={ideSub}
         monSheen={monSheen}
@@ -791,299 +783,6 @@ function Room({
         live={padLive && screensLive}
         onActivate={onPad}
       />
-    </group>
-  );
-}
-
-// Everything that doesn't depend on scroll progress — memoised so the
-// per-scroll-tick re-render only reconciles the two screens, not the room.
-const StaticRoom = memo(function StaticRoom() {
-  return (
-    <group>
-      <Lights />
-      <Architecture />
-      <DeskFurniture />
-      <Person />
-      <Props />
-      <ContactShadows
-        position={[0, 0.005, 0.4]}
-        opacity={0.55}
-        scale={6}
-        blur={2.4}
-        far={1.6}
-        resolution={256}
-        frames={1}
-      />
-    </group>
-  );
-});
-
-function Lights() {
-  return (
-    <>
-      <ambientLight intensity={0.24} color="#9db4ff" />
-      <hemisphereLight args={["#36406e", "#0a0c18", 0.7]} />
-      {/* Lamp — the warm key light */}
-      <spotLight
-        position={[1.05, 1.62, -0.18]}
-        angle={0.85}
-        penumbra={0.6}
-        intensity={26}
-        distance={6}
-        decay={1.6}
-        color="#ffb454"
-        castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
-        shadow-bias={-0.0004}
-        target-position={[0, 0.75, 0.2]}
-      />
-      {/* Cool moonlight from the window */}
-      <directionalLight position={[-2.4, 2.4, 0.6]} intensity={0.5} color="#5a74d8" />
-    </>
-  );
-}
-
-function Architecture() {
-  return (
-    <group>
-      {/* Floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[9, 9]} />
-        <meshStandardMaterial color="#101327" roughness={0.95} />
-      </mesh>
-      {/* Rug */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0.7]} receiveShadow>
-        <circleGeometry args={[1.5, 40]} />
-        <meshStandardMaterial color="#1a1f3d" roughness={1} />
-      </mesh>
-      {/* Back wall */}
-      <mesh position={[0, 1.7, -1.65]} receiveShadow>
-        <planeGeometry args={[11, 4.4]} />
-        <meshStandardMaterial color="#161b36" roughness={0.98} />
-      </mesh>
-      {/* Left wall */}
-      <mesh position={[-2.6, 1.7, 1.6]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
-        <planeGeometry args={[8, 4.4]} />
-        <meshStandardMaterial color="#131730" roughness={0.98} />
-      </mesh>
-      {/* Right wall */}
-      <mesh position={[2.9, 1.7, 1.6]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>
-        <planeGeometry args={[8, 4.4]} />
-        <meshStandardMaterial color="#11152c" roughness={0.98} />
-      </mesh>
-      {/* Ceiling */}
-      <mesh position={[0, 3.4, 0.8]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[11, 9]} />
-        <meshStandardMaterial color="#0d1126" roughness={1} />
-      </mesh>
-      {/* Wall behind the camera — closes the box at the widest angles */}
-      <mesh position={[0, 1.7, 4.2]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[11, 4.4]} />
-        <meshStandardMaterial color="#10142a" roughness={1} />
-      </mesh>
-
-      <Window />
-      <Shelf />
-      <Poster />
-    </group>
-  );
-}
-
-/** A quiet framed print on the back wall — fills the space behind the lamp. */
-function Poster() {
-  return (
-    <group position={[0.85, 1.95, -1.63]}>
-      <mesh castShadow>
-        <boxGeometry args={[0.46, 0.62, 0.025]} />
-        <meshStandardMaterial color="#21284a" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 0, 0.015]}>
-        <planeGeometry args={[0.4, 0.56]} />
-        <meshStandardMaterial color="#0e1330" roughness={0.9} />
-      </mesh>
-      {/* Minimal print: a small moon over a line — echoes the worldline */}
-      <mesh position={[0.08, 0.14, 0.02]}>
-        <circleGeometry args={[0.045, 24]} />
-        <meshBasicMaterial color="#cfa86a" />
-      </mesh>
-      <mesh position={[0, -0.08, 0.02]}>
-        <planeGeometry args={[0.3, 0.006]} />
-        <meshBasicMaterial color="#5a6aa8" />
-      </mesh>
-    </group>
-  );
-}
-
-/**
- * The night outside, baked into one canvas texture: sky gradient, stars,
- * a haloed moon and a sleeping city skyline with a few lit windows. One
- * texture, one draw call — and it reads as *outside* instead of a black
- * hole in the wall.
- */
-function makeSkyTexture(): THREE.CanvasTexture {
-  const W = 256;
-  const H = 224;
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, "#070d2a");
-  sky.addColorStop(0.55, "#101b44");
-  sky.addColorStop(0.85, "#1c2b5e");
-  sky.addColorStop(1, "#2c3c70");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-
-  // Stars (seeded)
-  let s = 424242;
-  const rnd = () => {
-    s = (s * 16807) % 2147483647;
-    return s / 2147483647;
-  };
-  for (let i = 0; i < 90; i++) {
-    const x = rnd() * W;
-    const y = rnd() * H * 0.72;
-    const r = rnd() < 0.85 ? 0.7 : 1.4;
-    ctx.fillStyle = `rgba(207, 216, 255, ${0.35 + rnd() * 0.65})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Moon with halo
-  const mx = W * 0.68;
-  const my = H * 0.24;
-  const halo = ctx.createRadialGradient(mx, my, 4, mx, my, 46);
-  halo.addColorStop(0, "rgba(244, 240, 226, 0.85)");
-  halo.addColorStop(0.3, "rgba(220, 226, 255, 0.22)");
-  halo.addColorStop(1, "rgba(220, 226, 255, 0)");
-  ctx.fillStyle = halo;
-  ctx.fillRect(mx - 50, my - 50, 100, 100);
-  ctx.fillStyle = "#f4f0e2";
-  ctx.beginPath();
-  ctx.arc(mx, my, 13, 0, Math.PI * 2);
-  ctx.fill();
-  // Crescent shading
-  ctx.fillStyle = "rgba(20, 28, 64, 0.55)";
-  ctx.beginPath();
-  ctx.arc(mx - 6, my - 3, 11, 0, Math.PI * 2);
-  ctx.fill();
-
-  // City skyline, asleep
-  ctx.fillStyle = "#0a0f26";
-  let x = 0;
-  while (x < W) {
-    const bw = 14 + rnd() * 26;
-    const bh = 16 + rnd() * 34;
-    ctx.fillRect(x, H - bh, bw, bh);
-    // a few windows still lit
-    for (let k = 0; k < 4; k++) {
-      if (rnd() < 0.3) {
-        ctx.fillStyle = "rgba(255, 190, 110, 0.75)";
-        ctx.fillRect(x + 3 + rnd() * (bw - 6), H - bh + 3 + rnd() * (bh - 8), 2, 3);
-        ctx.fillStyle = "#0a0f26";
-      }
-    }
-    x += bw + 2;
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function Window() {
-  // Client-only (R3F children never render during SSR), so document is safe.
-  const skyMap = useMemo(() => makeSkyTexture(), []);
-
-  return (
-    <group position={[-1.05, 1.78, -1.63]}>
-      {/* The night outside */}
-      <mesh>
-        <planeGeometry args={[1.1, 0.92]} />
-        <meshBasicMaterial map={skyMap} toneMapped={false} />
-      </mesh>
-      {/* Inner glass sheen */}
-      <mesh position={[0, 0, 0.006]}>
-        <planeGeometry args={[1.1, 0.92]} />
-        <meshStandardMaterial
-          color="#9db4ff"
-          transparent
-          opacity={0.05}
-          roughness={0.15}
-          metalness={0.1}
-        />
-      </mesh>
-      {/* Frame + sill */}
-      {[
-        { p: [0, 0.475, 0.03] as const, s: [1.22, 0.07, 0.07] as const },
-        { p: [-0.575, 0, 0.03] as const, s: [0.07, 1.02, 0.07] as const },
-        { p: [0.575, 0, 0.03] as const, s: [0.07, 1.02, 0.07] as const },
-        { p: [0, 0, 0.02] as const, s: [0.04, 0.94, 0.05] as const },
-        { p: [0, 0, 0.02] as const, s: [1.12, 0.04, 0.05] as const },
-      ].map((bar, i) => (
-        <mesh key={i} position={[bar.p[0], bar.p[1], bar.p[2]]} castShadow>
-          <boxGeometry args={[bar.s[0], bar.s[1], bar.s[2]]} />
-          <meshStandardMaterial color="#283156" roughness={0.7} />
-        </mesh>
-      ))}
-      <mesh position={[0, -0.49, 0.05]} castShadow>
-        <boxGeometry args={[1.26, 0.045, 0.12]} />
-        <meshStandardMaterial color="#2e3760" roughness={0.7} />
-      </mesh>
-      {/* Moonlight spilling in around the window */}
-      <pointLight position={[0, 0, 0.4]} intensity={0.7} distance={2.2} decay={2} color="#7d92e8" />
-    </group>
-  );
-}
-
-function Shelf() {
-  const books = [
-    { x: -0.16, h: 0.16, c: "#7a4a3b" },
-    { x: -0.08, h: 0.2, c: "#3b5e7a" },
-    { x: 0, h: 0.15, c: "#867242" },
-    { x: 0.08, h: 0.19, c: "#4c4468" },
-    { x: 0.16, h: 0.17, c: "#6e3a52" },
-  ];
-  return (
-    <group position={[1.25, 2.05, -1.58]}>
-      <mesh castShadow>
-        <boxGeometry args={[0.6, 0.025, 0.16]} />
-        <meshStandardMaterial color="#2a2138" roughness={0.85} />
-      </mesh>
-      {books.map((b) => (
-        <mesh key={b.x} position={[b.x, 0.0125 + b.h / 2, 0]} castShadow>
-          <boxGeometry args={[0.05, b.h, 0.12]} />
-          <meshStandardMaterial color={b.c} roughness={0.9} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-function DeskFurniture() {
-  return (
-    <group>
-      {/* Desktop */}
-      <mesh position={[0, 0.74, 0]} castShadow receiveShadow>
-        <boxGeometry args={[2.3, 0.045, 0.95]} />
-        <meshStandardMaterial color="#5b4332" roughness={0.65} />
-      </mesh>
-      {/* Legs */}
-      {[
-        [-1.08, -0.42],
-        [1.08, -0.42],
-        [-1.08, 0.42],
-        [1.08, 0.42],
-      ].map(([x, z]) => (
-        <mesh key={`${x}:${z}`} position={[x, 0.36, z]} castShadow>
-          <boxGeometry args={[0.06, 0.72, 0.06]} />
-          <meshStandardMaterial color="#2c2118" roughness={0.8} />
-        </mesh>
-      ))}
     </group>
   );
 }
@@ -1166,12 +865,12 @@ function Monitor({
       onPointerOut={handlers.onPointerOut}
     >
       {/* Bezel */}
-      <RoundedBox args={[SCREEN.w + 0.05, SCREEN.h + 0.05, 0.03]} radius={0.012} castShadow>
+      <RoundedBox args={[SCREEN.w + 0.024, SCREEN.h + 0.024, 0.024]} radius={0.008} smoothness={3} castShadow>
         <meshStandardMaterial
           ref={bezelMat}
-          color="#1b2036"
-          roughness={0.5}
-          metalness={0.4}
+          color="#0d0f1c"
+          roughness={0.35}
+          metalness={0.6}
           emissive="#7cc7ff"
           emissiveIntensity={0}
         />
@@ -1233,15 +932,7 @@ function Monitor({
           </div>
         </Html>
       ) : null}
-      {/* Stand */}
-      <mesh position={[0, -SCREEN.h / 2 - 0.1, -0.02]} castShadow>
-        <boxGeometry args={[0.06, 0.2, 0.04]} />
-        <meshStandardMaterial color="#161a2c" roughness={0.6} metalness={0.3} />
-      </mesh>
-      <mesh position={[0, -SCREEN.h / 2 - 0.205, 0.04]} castShadow>
-        <cylinderGeometry args={[0.13, 0.15, 0.018, 28]} />
-        <meshStandardMaterial color="#1a1e36" roughness={0.6} metalness={0.3} />
-      </mesh>
+      <MonitorBody w={SCREEN.w} h={SCREEN.h} y={SCREEN.pos.y} />
     </group>
   );
 }
@@ -1338,164 +1029,6 @@ function Ipad({
   );
 }
 
-/* ─────────── Person (back view, typing) ─────────── */
-
-function Person() {
-  const groupRef = useRef<THREE.Group>(null);
-  const handL = useRef<THREE.Mesh>(null);
-  const handR = useRef<THREE.Mesh>(null);
-
-  useFrame((state) => {
-    const time = state.clock.elapsedTime;
-    if (groupRef.current) {
-      // Breathing + the chair's slight swivel.
-      groupRef.current.position.y = Math.sin(time * 1.1) * 0.008;
-      groupRef.current.rotation.y = Math.sin(time * 0.4) * 0.03;
-    }
-    // Typing.
-    if (handL.current) handL.current.position.y = 0.795 + Math.max(0, Math.sin(time * 7)) * 0.012;
-    if (handR.current) handR.current.position.y = 0.795 + Math.max(0, Math.sin(time * 7 + 2.1)) * 0.012;
-  });
-
-  return (
-    <group ref={groupRef}>
-      {/* Head */}
-      <mesh position={[0, 1.32, 0.72]} material={PERSON_MAT} castShadow>
-        <sphereGeometry args={[0.095, 24, 24]} />
-      </mesh>
-      {/* Torso */}
-      <mesh position={[0, 1.06, 0.76]} material={PERSON_MAT} castShadow>
-        <capsuleGeometry args={[0.13, 0.22, 8, 18]} />
-      </mesh>
-      {/* Arms reaching the keyboard */}
-      <mesh
-        position={[-0.14, 0.92, 0.55]}
-        rotation={[0.9, 0, 0.25]}
-        material={PERSON_MAT}
-        castShadow
-      >
-        <capsuleGeometry args={[0.026, 0.28, 6, 12]} />
-      </mesh>
-      <mesh
-        position={[0.14, 0.92, 0.55]}
-        rotation={[0.9, 0, -0.25]}
-        material={PERSON_MAT}
-        castShadow
-      >
-        <capsuleGeometry args={[0.026, 0.28, 6, 12]} />
-      </mesh>
-      {/* Hands on the keys */}
-      <mesh ref={handL} position={[-0.12, 0.795, 0.34]} material={PERSON_MAT}>
-        <sphereGeometry args={[0.04, 12, 12]} />
-      </mesh>
-      <mesh ref={handR} position={[0.12, 0.795, 0.34]} material={PERSON_MAT}>
-        <sphereGeometry args={[0.04, 12, 12]} />
-      </mesh>
-      {/* Chair */}
-      <mesh position={[0, 0.62, 0.86]} material={PERSON_MAT} castShadow>
-        <cylinderGeometry args={[0.2, 0.2, 0.05, 22]} />
-      </mesh>
-      <mesh position={[0, 1.0, 1.04]} rotation={[0.08, 0, 0]} material={PERSON_MAT} castShadow>
-        <boxGeometry args={[0.36, 0.5, 0.05]} />
-      </mesh>
-      <mesh position={[0, 0.42, 0.86]} material={PERSON_MAT}>
-        <cylinderGeometry args={[0.025, 0.025, 0.36, 10]} />
-      </mesh>
-      <mesh position={[0, 0.24, 0.86]} material={PERSON_MAT}>
-        <cylinderGeometry args={[0.16, 0.18, 0.02, 18]} />
-      </mesh>
-    </group>
-  );
-}
-
-/* ─────────── Desk props ─────────── */
-
-function Props() {
-  return (
-    <group>
-      {/* Keyboard */}
-      <mesh position={[0, 0.772, 0.3]} rotation={[0.06, 0, 0]} castShadow>
-        <boxGeometry args={[0.42, 0.014, 0.15]} />
-        <meshStandardMaterial color="#23284a" roughness={0.6} />
-      </mesh>
-      {/* Mouse */}
-      <mesh position={[0.34, 0.775, 0.33]} castShadow>
-        <sphereGeometry args={[0.035, 16, 12]} />
-        <meshStandardMaterial color="#2a2f4d" roughness={0.5} />
-      </mesh>
-      <Mug />
-      <Plant />
-      <Lamp />
-    </group>
-  );
-}
-
-function Mug() {
-  return (
-    <group position={[-0.52, 0.81, 0.28]}>
-      <mesh castShadow>
-        <cylinderGeometry args={[0.042, 0.038, 0.095, 22]} />
-        <meshStandardMaterial color="#a8543e" roughness={0.55} />
-      </mesh>
-      <mesh position={[0.055, 0.008, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <torusGeometry args={[0.028, 0.007, 10, 20]} />
-        <meshStandardMaterial color="#93412f" roughness={0.55} />
-      </mesh>
-      {/* Coffee */}
-      <mesh position={[0, 0.044, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.036, 20]} />
-        <meshStandardMaterial color="#2b1a10" roughness={0.3} />
-      </mesh>
-    </group>
-  );
-}
-
-function Plant() {
-  return (
-    <group position={[-0.95, 0.762, -0.28]}>
-      <mesh castShadow>
-        <cylinderGeometry args={[0.055, 0.045, 0.09, 18]} />
-        <meshStandardMaterial color="#8a5a3b" roughness={0.8} />
-      </mesh>
-      {[
-        { p: [0, 0.13, 0] as const, s: 0.07 },
-        { p: [-0.05, 0.1, 0.02] as const, s: 0.055 },
-        { p: [0.05, 0.11, -0.02] as const, s: 0.06 },
-      ].map((leaf, i) => (
-        <mesh key={i} position={[leaf.p[0], leaf.p[1], leaf.p[2]]} castShadow>
-          <sphereGeometry args={[leaf.s, 12, 10]} />
-          <meshStandardMaterial color="#2f8a5d" roughness={0.85} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-function Lamp() {
-  return (
-    <group position={[1.05, 0.762, -0.18]}>
-      <mesh castShadow>
-        <cylinderGeometry args={[0.07, 0.085, 0.025, 20]} />
-        <meshStandardMaterial color="#232743" roughness={0.6} metalness={0.4} />
-      </mesh>
-      <mesh position={[0, 0.4, 0]} castShadow>
-        <cylinderGeometry args={[0.012, 0.012, 0.8, 10]} />
-        <meshStandardMaterial color="#232743" roughness={0.6} metalness={0.4} />
-      </mesh>
-      <mesh position={[0, 0.84, 0.02]} rotation={[0.5, 0, 0]} castShadow>
-        <coneGeometry args={[0.09, 0.13, 22, 1, true]} />
-        <meshStandardMaterial
-          color="#2c3154"
-          emissive="#ffb454"
-          emissiveIntensity={0.7}
-          side={THREE.DoubleSide}
-          roughness={0.5}
-        />
-      </mesh>
-    </group>
-  );
-}
-
 /* ─────────── Ambience: dust motes + steam ─────────── */
 
 const DUST_COUNT = 70;
@@ -1543,6 +1076,7 @@ function Ambience({ reduced }: Readonly<{ reduced: boolean }>) {
   const steamRefs = useRef<(THREE.Mesh | null)[]>([]);
   // Client-only (R3F children never render during SSR), so document is safe.
   const dustMat = useMemo(() => makeDustMaterial(), []);
+  const steamMap = useMemo(() => makeGlowTexture(), []);
 
   useFrame((state) => {
     if (reduced) return;
@@ -1570,7 +1104,7 @@ function Ambience({ reduced }: Readonly<{ reduced: boolean }>) {
       wisp.position.y = 0.07 + cycle * 0.2;
       wisp.scale.setScalar(0.5 + cycle * 1.1);
       const mat = wisp.material as THREE.MeshBasicMaterial;
-      mat.opacity = Math.sin(cycle * Math.PI) * 0.16;
+      mat.opacity = Math.sin(cycle * Math.PI) * 0.22;
     }
   });
 
@@ -1591,8 +1125,9 @@ function Ambience({ reduced }: Readonly<{ reduced: boolean }>) {
                 steamRefs.current[i] = node;
               }}
             >
-              <circleGeometry args={[0.022, 14]} />
+              <planeGeometry args={[0.07, 0.07]} />
               <meshBasicMaterial
+                map={steamMap}
                 color="#dce4ff"
                 transparent
                 opacity={0}

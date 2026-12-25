@@ -7,21 +7,20 @@ export interface ThemeGroup {
   themes: ThemeId[];
 }
 
-// Curated set — pruned from 28 skins to the 10 that earn their place
-// (May 2026 review). Every remaining skin is distinct in concept AND
-// well-executed; redundant or thin variants were deleted, not hidden.
+// Curated set of 8 skins (pruned again Dec 2026). Redundant pin-scroll and
+// paper variants were deleted, not hidden.
 export const THEME_GROUPS: ThemeGroup[] = [
   {
     id: "flagship",
     label: "Flagship",
-    blurb: "The face of the portfolio. Quiet paper, scroll-revealed.",
-    themes: ["redline", "signature"],
+    blurb: "The face of the portfolio. A marked-up manuscript.",
+    themes: ["redline"],
   },
   {
     id: "editorial",
     label: "Editorial",
     blurb: "Words-first. Quiet structure, deep typography.",
-    themes: ["decisionlog", "readingroom", "threltedocs"],
+    themes: ["signature", "decisionlog"],
   },
   {
     id: "system",
@@ -32,14 +31,8 @@ export const THEME_GROUPS: ThemeGroup[] = [
   {
     id: "cinematic",
     label: "Cinematic",
-    blurb: "Pin-scroll narratives. One moment per section.",
-    themes: ["reel", "horizontalreel", "keynote", "desk"],
-  },
-  {
-    id: "spatial",
-    label: "3D",
-    blurb: "Real WebGL. Panels in space, and a career-as-worldline flythrough.",
-    themes: ["scene", "worldline"],
+    blurb: "Real WebGL. One desk at night, and a career as one line in space.",
+    themes: ["desk", "worldline"],
   },
 ];
 
@@ -67,20 +60,6 @@ export const THEMES: Record<ThemeId, ThemeRegistryEntry> = {
     swatch: { background: "#fbfaf7", foreground: "#1a1a1a", accent: "#2848d4" },
     shortcut: "2",
   },
-  readingroom: {
-    id: "readingroom",
-    name: "Reading Room",
-    description: "Library quiet. Drop caps, single column, long-form prose.",
-    swatch: { background: "#fbf7f0", foreground: "#2a2520", accent: "#8b3a1f" },
-    shortcut: "3",
-  },
-  threltedocs: {
-    id: "threltedocs",
-    name: "Docs Site",
-    description: "Devtool documentation. Sidebar, code blocks, syntax-highlighted bets.",
-    swatch: { background: "#fafaf9", foreground: "#0f172a", accent: "#ec4899" },
-    shortcut: "4",
-  },
   twocolumn: {
     id: "twocolumn",
     name: "Two Columns, One Person",
@@ -102,39 +81,11 @@ export const THEMES: Record<ThemeId, ThemeRegistryEntry> = {
     swatch: { background: "#0e0f15", foreground: "#e8e8f0", accent: "#5e6ad2" },
     shortcut: "7",
   },
-  reel: {
-    id: "reel",
-    name: "The Reel",
-    description: "Cinematic pin-scroll. Chapters morph between palettes.",
-    swatch: { background: "#0e0e10", foreground: "#f5f1ea", accent: "#d94a1f" },
-    shortcut: "8",
-  },
-  horizontalreel: {
-    id: "horizontalreel",
-    name: "Horizontal Reel",
-    description: "Vertical scroll pans the camera sideways. Filmstrip showreel.",
-    swatch: { background: "#0a0a0a", foreground: "#fafafa", accent: "#ff8c42" },
-    shortcut: "q",
-  },
-  keynote: {
-    id: "keynote",
-    name: "Keynote",
-    description: "Product-launch pin-scroll. One headline per moment, lots of whitespace.",
-    swatch: { background: "#f5f5f7", foreground: "#1d1d1f", accent: "#0071e3" },
-    shortcut: "9",
-  },
-  scene: {
-    id: "scene",
-    name: "Scene",
-    description: "Real WebGL 3D. Camera glides through floating panels in space.",
-    swatch: { background: "#06061a", foreground: "#f5f5fa", accent: "#a78bfa" },
-    shortcut: "0",
-  },
   desk: {
     id: "desk",
     name: "The Desk",
     description:
-      "One dolly shot: into the monitor where the code types itself, out and into the iPad where the product gets planned.",
+      "One dolly shot: into the monitor where the code types itself, then into the iPad where the product gets planned.",
     swatch: { background: "#0b0e20", foreground: "#e8ecff", accent: "#ffb454" },
     shortcut: "e",
   },
@@ -142,7 +93,7 @@ export const THEMES: Record<ThemeId, ThemeRegistryEntry> = {
     id: "worldline",
     name: "Worldline",
     description:
-      "The career as one glowing line in space — rejected bets branch off and fray; the chosen path flies on.",
+      "The career as one glowing line in space. Rejected bets branch off and fray, the chosen path flies on.",
     swatch: { background: "#030210", foreground: "#eef0ff", accent: "#5cf0cd" },
     shortcut: "w",
   },
