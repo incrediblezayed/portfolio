@@ -6,6 +6,7 @@ import {
   Geist_Mono,
   Instrument_Serif,
   JetBrains_Mono,
+  Newsreader,
   Unbounded,
 } from "next/font/google";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -41,6 +42,13 @@ const instrumentSerif = Instrument_Serif({
   variable: "--font-instrument-serif",
   subsets: ["latin"],
   weight: "400",
+  style: ["normal", "italic"],
+  display: "swap",
+});
+
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
+  subsets: ["latin"],
   style: ["normal", "italic"],
   display: "swap",
 });
@@ -120,6 +128,7 @@ export default function RootLayout({
     instrumentSerif.variable,
     unbounded.variable,
     caveat.variable,
+    newsreader.variable,
   ].join(" ");
 
   return (

@@ -1,4 +1,5 @@
 export type ThemeId =
+  | "redline"
   | "signature"
   | "decisionlog"
   | "readingroom"

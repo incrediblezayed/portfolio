@@ -13,6 +13,7 @@ import type { ThemeId } from "@/lib/types";
 // The Record<ThemeId, …> shape makes a missing/renamed theme a compile error,
 // keeping this map in lockstep with the ThemeId union.
 const SKINS: Record<ThemeId, ComponentType> = {
+  redline: dynamic(() => import("./skins/Redline").then((m) => m.Redline)),
   signature: dynamic(() => import("./skins/Signature").then((m) => m.Signature)),
   decisionlog: dynamic(() => import("./skins/DecisionLog").then((m) => m.DecisionLog)),
   readingroom: dynamic(() => import("./skins/ReadingRoom").then((m) => m.ReadingRoom)),

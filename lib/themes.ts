@@ -15,7 +15,7 @@ export const THEME_GROUPS: ThemeGroup[] = [
     id: "flagship",
     label: "Flagship",
     blurb: "The face of the portfolio. Quiet paper, scroll-revealed.",
-    themes: ["signature"],
+    themes: ["redline", "signature"],
   },
   {
     id: "editorial",
@@ -46,6 +46,13 @@ export const THEME_GROUPS: ThemeGroup[] = [
 export const THEME_ORDER: ThemeId[] = THEME_GROUPS.flatMap((group) => group.themes);
 
 export const THEMES: Record<ThemeId, ThemeRegistryEntry> = {
+  redline: {
+    id: "redline",
+    name: "Redline",
+    description: "A marked-up manuscript. What got cut stays on the page, struck in red.",
+    swatch: { background: "#fbfaf5", foreground: "#17160f", accent: "#d2311c" },
+    shortcut: "r",
+  },
   signature: {
     id: "signature",
     name: "Signature",
