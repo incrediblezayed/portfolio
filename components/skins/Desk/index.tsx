@@ -1,6 +1,6 @@
 "use client";
 
-import { cases, philosophy, profile, toolkit } from "@/content";
+import { cases, experience, philosophy, profile, toolkit } from "@/content";
 import { readCanonical, readOptionCanonical } from "@/lib/caseVoice";
 import type { Case } from "@/lib/types";
 import {
@@ -25,35 +25,37 @@ import * as THREE from "three";
 import styles from "./Desk.module.css";
 
 /**
- * The Desk — one continuous camera shot through a real 3D room.
+ * The Desk: one continuous camera shot through a real 3D room.
  *
- * Wide: a programmer's desk at night — lamp light, mug steam, dust motes,
- * a silhouette typing. Scroll dollies the camera over the shoulder *into the
- * monitor*, where an IDE types each case study out as code (scrub-driven —
- * scrolling back untypes it). The camera then pulls out, banks, and dives
- * into the iPad lying on the desk, where the same person plans product on a
- * canvas: sticky notes, an Apple Pencil drawing arrows. Final pull-back:
- * one desk, both screens, say hi.
+ * Wide: a desk at night. Lamp light, mug steam, dust, a silhouette typing.
+ * Scroll dollies the camera over the shoulder into the monitor, where an IDE
+ * types each case study out as code and then the role history as a log
+ * (scrub-driven, so scrolling back untypes it). The camera pulls out, banks
+ * and dives into the iPad lying on the desk, where the product side is
+ * handwritten on a canvas. Final pull-back: contact, and the name set large.
  *
- * Engineer → PM, told through the devices the work happens on.
+ * Every fact on either screen is read from content/. Nothing is typed here.
  */
 
 /* ─────────── Scroll choreography ─────────── */
 
 const T = {
-  heroFade: [0.04, 0.095] as const,
-  monDive: [0.1, 0.18] as const,
-  ide: [0.19, 0.55] as const,
-  monExit: [0.56, 0.635] as const,
-  padDive: [0.645, 0.71] as const,
-  pad: [0.715, 0.9] as const,
-  padExit: [0.905, 0.965] as const,
-  contact: [0.93, 0.985] as const,
+  heroFade: [0.03, 0.075] as const,
+  monDive: [0.08, 0.15] as const,
+  ide: [0.16, 0.6] as const,
+  monExit: [0.61, 0.67] as const,
+  padDive: [0.68, 0.735] as const,
+  pad: [0.74, 0.885] as const,
+  padExit: [0.89, 0.94] as const,
+  contact: [0.925, 0.962] as const,
+  finale: [0.955, 0.998] as const,
 };
 
-const SPACER_HEIGHT_VH = 1000;
+const SPACER_HEIGHT_VH = 1300;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
+const bell = (p: number, from: number, to: number) =>
+  Math.sin(Math.PI * mapRange(p, from, to, 0, 1));
 
 /* ─────────── World layout (metres) ─────────── */
 
@@ -61,7 +63,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 const SCREEN = { pos: new THREE.Vector3(0, 1.18, -0.28), w: 0.64, h: 0.38 };
 // iPad lies flat on the desk, swivelled about Y.
 const PAD = { pos: new THREE.Vector3(0.74, 0.768, 0.2), w: 0.3, h: 0.22, rotY: -0.32 };
-// The pad content's "up" (top edge direction) in world space — used as the
+// The pad content's "up" (top edge direction) in world space, used as the
 // camera's up vector when looking straight down at it.
 const PAD_UP = new THREE.Vector3(
   -Math.sin(PAD.rotY),
@@ -69,34 +71,44 @@ const PAD_UP = new THREE.Vector3(
   -Math.cos(PAD.rotY),
 ).normalize();
 
+type Vec3 = [number, number, number];
+
 interface CamKey {
   t: number;
-  pos: [number, number, number];
-  look: [number, number, number];
-  up: [number, number, number];
+  pos: Vec3;
+  look: Vec3;
+  up: Vec3;
+  /** Close-ups: distance is solved per frame so the screen fits any aspect. */
+  fit?: "mon" | "pad";
 }
 
-const Y_UP: [number, number, number] = [0, 1, 0];
-const PAD_CAM_POS: [number, number, number] = [
-  PAD.pos.x,
-  PAD.pos.y + 0.34,
-  PAD.pos.z,
-];
-const PAD_LOOK: [number, number, number] = [PAD.pos.x, PAD.pos.y, PAD.pos.z];
-const PAD_UP_ARR: [number, number, number] = [PAD_UP.x, PAD_UP.y, PAD_UP.z];
+const Y_UP: Vec3 = [0, 1, 0];
+const PAD_CAM_POS: Vec3 = [PAD.pos.x, PAD.pos.y + 0.34, PAD.pos.z];
+const PAD_LOOK: Vec3 = [PAD.pos.x, PAD.pos.y, PAD.pos.z];
+const PAD_UP_ARR: Vec3 = [PAD_UP.x, PAD_UP.y, PAD_UP.z];
+const MON_CAM_POS: Vec3 = [SCREEN.pos.x, SCREEN.pos.y, 0.36];
+const MON_LOOK: Vec3 = [SCREEN.pos.x, SCREEN.pos.y, SCREEN.pos.z];
+
+// The opening frame looks left of the desk, which slides the desk into the
+// right half of the picture and leaves the left for the title.
+const WIDE_POS: Vec3 = [1.95, 1.58, 3.0];
+const WIDE_LOOK: Vec3 = [-0.9, 1.1, -0.1];
+const END_POS: Vec3 = [-1.7, 1.6, 2.55];
+const END_LOOK: Vec3 = [0, 1.0, -0.05];
 
 const CAM_KEYS: CamKey[] = [
-  { t: 0, pos: [1.75, 1.55, 2.7], look: [0, 1.05, -0.1], up: Y_UP },
-  { t: T.monDive[0], pos: [1.75, 1.55, 2.7], look: [0, 1.05, -0.1], up: Y_UP },
-  { t: T.monDive[1], pos: [0, 1.18, 0.36], look: [0, 1.18, -0.28], up: Y_UP },
-  { t: T.monExit[0], pos: [0, 1.18, 0.36], look: [0, 1.18, -0.28], up: Y_UP },
+  { t: 0, pos: WIDE_POS, look: WIDE_LOOK, up: Y_UP },
+  { t: T.monDive[0], pos: WIDE_POS, look: WIDE_LOOK, up: Y_UP },
+  { t: T.monDive[1], pos: MON_CAM_POS, look: MON_LOOK, up: Y_UP, fit: "mon" },
+  { t: T.monExit[0], pos: MON_CAM_POS, look: MON_LOOK, up: Y_UP, fit: "mon" },
   { t: T.monExit[1], pos: [1.3, 1.55, 2.1], look: [0.35, 0.95, 0], up: Y_UP },
-  { t: T.padDive[1], pos: PAD_CAM_POS, look: PAD_LOOK, up: PAD_UP_ARR },
-  { t: T.padExit[0], pos: PAD_CAM_POS, look: PAD_LOOK, up: PAD_UP_ARR },
-  { t: 1, pos: [-1.7, 1.6, 2.55], look: [0, 1.0, -0.05], up: Y_UP },
+  { t: T.padDive[1], pos: PAD_CAM_POS, look: PAD_LOOK, up: PAD_UP_ARR, fit: "pad" },
+  { t: T.padExit[0], pos: PAD_CAM_POS, look: PAD_LOOK, up: PAD_UP_ARR, fit: "pad" },
+  { t: 0.975, pos: END_POS, look: END_LOOK, up: Y_UP },
+  { t: 1, pos: END_POS, look: END_LOOK, up: Y_UP },
 ];
 
-/* ─────────── Case → code (typed out in the IDE) ─────────── */
+/* ─────────── Content → code (typed out in the IDE) ─────────── */
 
 interface Tok {
   t: string;
@@ -104,10 +116,12 @@ interface Tok {
 }
 type CodeLine = Tok[];
 
-const truncate = (s: string, n: number) =>
-  s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s;
+interface TermLine {
+  text: string;
+  kind: "cmd" | "out";
+}
 
-/** Clamp to whole sentences within a budget — no mid-word "…" cuts. */
+/** Clamp to whole sentences within a budget, so nothing is cut mid-word. */
 function sentenceClamp(text: string, budget: number): string {
   if (text.length <= budget) return text;
   const sentences = text.match(/[^.!?]+[.!?]+["')\]]*\s*/g) ?? [text];
@@ -146,48 +160,16 @@ function langFor(c: Case): Lang {
 
 const LANG_EXT: Record<Lang, string> = { swift: "swift", dart: "dart", ts: "ts" };
 
-// Real syntax per language: Swift is `let` + double quotes + `try await`
-// and no semicolons; Dart is `final` + single quotes + semicolons; TS is
-// `const` + double quotes.
+// Real syntax per language: Swift is `let` + double quotes and no
+// semicolons; Dart is `final` + single quotes + semicolons; TS is `const` +
+// double quotes.
 const LANG_SYNTAX: Record<
   Lang,
-  {
-    decl: string;
-    q: string;
-    semi: string;
-    indent: string;
-    docMark: string;
-    shipLead: Tok[];
-  }
+  { decl: string; q: string; semi: string; indent: string; docMark: string }
 > = {
-  swift: {
-    decl: "let",
-    q: '"',
-    semi: "",
-    indent: "    ",
-    docMark: "///",
-    shipLead: [
-      { t: "try", c: "kw" },
-      { t: " ", c: "pl" },
-      { t: "await", c: "kw" },
-    ],
-  },
-  dart: {
-    decl: "final",
-    q: "'",
-    semi: ";",
-    indent: "  ",
-    docMark: "///",
-    shipLead: [{ t: "await", c: "kw" }],
-  },
-  ts: {
-    decl: "const",
-    q: '"',
-    semi: ";",
-    indent: "  ",
-    docMark: "//",
-    shipLead: [{ t: "await", c: "kw" }],
-  },
+  swift: { decl: "let", q: '"', semi: "", indent: "    ", docMark: "///" },
+  dart: { decl: "final", q: "'", semi: ";", indent: "  ", docMark: "///" },
+  ts: { decl: "const", q: '"', semi: ";", indent: "  ", docMark: "//" },
 };
 
 const SUMMARY_BUDGET = 210;
@@ -243,7 +225,7 @@ function problemLines(summary: string, lang: Lang): CodeLine[] {
   ];
 }
 
-function buildCode(c: Case, lang: Lang): CodeLine[] {
+function buildCaseCode(c: Case, lang: Lang): CodeLine[] {
   const syn = LANG_SYNTAX[lang];
   const summary = sentenceClamp(c.summary, SUMMARY_BUDGET);
   const firstOutcome = c.outcome.paragraphs[0];
@@ -255,7 +237,7 @@ function buildCode(c: Case, lang: Lang): CodeLine[] {
   const lines: CodeLine[] = [
     [
       {
-        t: `${syn.docMark} ${String(c.number).padStart(2, "0")} · ${c.title} — ${c.meta.year}`,
+        t: `${syn.docMark} ${String(c.number).padStart(2, "0")} · ${c.title} · ${c.meta.year}`,
         c: "cmt",
       },
     ],
@@ -276,14 +258,13 @@ function buildCode(c: Case, lang: Lang): CodeLine[] {
       },
       { t: ",", c: "op" },
     ];
-    if (option.selected) line.push({ t: "  // ← the bet", c: "cmt" });
+    if (option.selected) line.push({ t: "  // the bet", c: "cmt" });
     lines.push(line);
   }
   lines.push(
     [{ t: `]${syn.semi}`, c: "op" }],
     [
-      ...syn.shipLead,
-      { t: " ship", c: "fn" },
+      { t: "commit", c: "fn" },
       { t: "(", c: "op" },
       { t: "bet", c: "pl" },
       { t: `)${syn.semi}`, c: "op" },
@@ -297,32 +278,140 @@ function buildCode(c: Case, lang: Lang): CodeLine[] {
   return lines;
 }
 
-function termLinesFor(c: Case, lang: Lang): string[] {
+/** The terminal prints the case's own status line and its outcome metrics. */
+function caseTerm(c: Case): TermLine[] {
   const metrics = (c.outcome.metrics ?? []).slice(0, 3);
-  const runCmd: Record<Lang, string> = {
-    swift: `$ swift test --filter ${c.id}`,
-    dart: `$ flutter test test/${c.id}_test.dart`,
-    ts: `$ npx vitest run ${c.id}`,
-  };
   return [
-    runCmd[lang],
-    ...metrics.map((m) => `  ✓ ${m.label} → ${m.value}`),
-    `  done · ${c.meta.duration}`,
+    { text: `$ status ${c.id}`, kind: "cmd" },
+    { text: c.meta.status, kind: "out" },
+    ...metrics.map(
+      (m): TermLine => ({ text: `${m.label}: ${m.value}`, kind: "out" }),
+    ),
   ];
 }
 
-const CASE_FILES = cases.map((c) => {
-  const lang = langFor(c);
-  return {
-    case: c,
-    file: `${c.id}.${LANG_EXT[lang]}`,
-    code: buildCode(c, lang),
-    term: termLinesFor(c, lang),
-  };
-});
+/** Every role in content/experience.ts, in the engineering voice. */
+function buildCareerCode(): CodeLine[] {
+  const periodWidth = Math.max(...experience.map((r) => r.period.length));
+  const lines: CodeLine[] = [[{ t: "# experience", c: "cmt" }]];
+  for (const role of experience) {
+    lines.push(
+      [{ t: "", c: "pl" }],
+      [
+        { t: role.period.padEnd(periodWidth + 2), c: "cmt" },
+        { t: role.title, c: "strSel" },
+        { t: " @ ", c: "op" },
+        { t: role.company, c: "fn" },
+      ],
+      ...wrapText(role.engineeringSummary, WRAP_WIDTH - 4).map(
+        (chunk): CodeLine => [{ t: `  ${chunk}`, c: "pl" }],
+      ),
+    );
+  }
+  return lines;
+}
+
+function careerTerm(): TermLine[] {
+  const out: TermLine[] = [];
+  for (const category of ["Backend", "Cloud / infra"]) {
+    const group = toolkit.engineering.find((g) => g.category === category);
+    if (!group) continue;
+    out.push(
+      {
+        text: `$ cat toolkit/${category.toLowerCase().replaceAll(/[^a-z]+/g, "-")}`,
+        kind: "cmd",
+      },
+      { text: group.items.join(", "), kind: "out" },
+    );
+  }
+  return out;
+}
+
+interface IdeFile {
+  id: string;
+  /** Short name for buttons and the HUD. */
+  label: string;
+  file: string;
+  folder: "cases" | "career";
+  code: CodeLine[];
+  term: TermLine[];
+  /** Share of the IDE chapter's scroll this file gets. */
+  weight: number;
+}
+
+const IDE_FILES: IdeFile[] = [
+  ...cases.map((c): IdeFile => {
+    const lang = langFor(c);
+    return {
+      id: c.id,
+      label: c.title,
+      file: `${c.id}.${LANG_EXT[lang]}`,
+      folder: "cases",
+      code: buildCaseCode(c, lang),
+      term: caseTerm(c),
+      weight: 1,
+    };
+  }),
+  {
+    id: "experience",
+    label: "Experience",
+    file: "experience.log",
+    folder: "career",
+    code: buildCareerCode(),
+    term: careerTerm(),
+    weight: 1.8,
+  },
+];
+
+// Cumulative share of the IDE chapter at which each file starts (plus 1).
+const IDE_BOUNDS = (() => {
+  const total = IDE_FILES.reduce((n, f) => n + f.weight, 0);
+  const out = [0];
+  let acc = 0;
+  for (const f of IDE_FILES) {
+    acc += f.weight;
+    out.push(acc / total);
+  }
+  return out;
+})();
+
+/** IDE chapter progress (0..1) → file index + fraction, as one number. */
+function ideSubAt(t: number): number {
+  if (t >= 1) return IDE_FILES.length;
+  let i = 0;
+  while (i < IDE_FILES.length - 1 && t >= IDE_BOUNDS[i + 1]) i++;
+  return i + (t - IDE_BOUNDS[i]) / (IDE_BOUNDS[i + 1] - IDE_BOUNDS[i]);
+}
+
+/** Scroll progress at which file `i` is typed out and its terminal has run. */
+function fileProgress(i: number): number {
+  const t = IDE_BOUNDS[i] + 0.985 * (IDE_BOUNDS[i + 1] - IDE_BOUNDS[i]);
+  return T.ide[0] + t * (T.ide[1] - T.ide[0]);
+}
 
 const codeCharCount = (lines: CodeLine[]) =>
   lines.reduce((n, l) => n + l.reduce((m, tok) => m + tok.t.length, 0), 0);
+
+/* ─────────── Chapters ─────────── */
+
+const CHAPTERS = [
+  { id: "desk", label: "Desk", at: 0 },
+  { id: "ide", label: "IDE", at: fileProgress(0) },
+  { id: "canvas", label: "Canvas", at: T.pad[0] + 0.96 * (T.pad[1] - T.pad[0]) },
+  { id: "contact", label: "Contact", at: 1 },
+] as const;
+
+function chapterFor(progress: number): number {
+  if (progress < (T.monDive[0] + T.monDive[1]) / 2) return 0;
+  if (progress < (T.monExit[0] + T.monExit[1]) / 2) return 1;
+  if (progress < (T.padExit[0] + T.padExit[1]) / 2) return 2;
+  return 3;
+}
+
+/** Snap progress to the nearest held framing for prefers-reduced-motion. */
+function nearestCut(p: number): number {
+  return [0, (T.ide[0] + T.ide[1]) / 2, (T.pad[0] + T.pad[1]) / 2, 1][chapterFor(p)];
+}
 
 /* ─────────── Top-level ─────────── */
 
@@ -336,6 +425,7 @@ export function Desk() {
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const isMobile = useMediaQuery("(max-width: 720px)");
   const finePointer = useMediaQuery("(pointer: fine)");
+  const [sceneReady, setSceneReady] = useState(false);
 
   const spacerEl = useRef<HTMLDivElement | null>(null);
   const setSpacerRef = useCallback(
@@ -346,7 +436,7 @@ export function Desk() {
     [scrollRef],
   );
 
-  // Click a device → ride the dolly to its chapter.
+  // Every jump (devices, chapter nav, file tabs) rides the same dolly.
   const goTo = useCallback(
     (p: number) => {
       const el = spacerEl.current;
@@ -360,16 +450,37 @@ export function Desk() {
     },
     [reduced],
   );
+  const goToFile = useCallback((i: number) => goTo(fileProgress(i)), [goTo]);
+  const goToCanvas = useCallback(() => goTo(CHAPTERS[2].at), [goTo]);
 
   const heroOpacity = 1 - mapRange(progress, T.heroFade[0], T.heroFade[1], 0, 1);
+  const ideRaw = ideSubAt(mapRange(progress, T.ide[0], T.ide[1], 0, 1));
+  // Reduced motion: no typing scrub. Each file is simply there, complete.
   const ideSub = reduced
-    ? CASE_FILES.length
-    : mapRange(progress, T.ide[0], T.ide[1], 0, CASE_FILES.length);
+    ? Math.min(IDE_FILES.length - 1, Math.floor(ideRaw)) + 0.999
+    : ideRaw;
   const monSheen = 1 - mapRange(progress, T.monDive[0], T.monDive[1] - 0.02, 0, 1);
   const padSub = reduced ? 1 : mapRange(progress, T.pad[0], T.pad[1], 0, 1);
   const padSheen = 1 - mapRange(progress, T.padDive[0], T.padDive[1] - 0.01, 0, 1);
   const contactT = mapRange(progress, T.contact[0], T.contact[1], 0, 1);
-  const phase = phaseFor(progress);
+  const finaleT = mapRange(progress, T.finale[0], T.finale[1], 0, 1);
+  const chapter = chapterFor(progress);
+  const fileIdx = Math.min(IDE_FILES.length - 1, Math.floor(ideSub));
+  const phase = [
+    "The desk",
+    `IDE / ${IDE_FILES[fileIdx].file}`,
+    "Canvas / product notes",
+    "Contact",
+  ][chapter];
+  // Letterbox bars close in while the camera is travelling between framings.
+  const bars =
+    isMobile || reduced
+      ? 0
+      : Math.max(
+          bell(progress, T.monDive[0], T.monDive[1]),
+          bell(progress, T.monExit[0], T.padDive[1]),
+          bell(progress, T.padExit[0], T.contact[1]),
+        );
 
   return (
     <div className={styles.root}>
@@ -380,7 +491,11 @@ export function Desk() {
         aria-hidden="true"
       />
 
-      <div className={styles.canvasWrap} aria-hidden="true">
+      <div
+        className={styles.canvasWrap}
+        data-ready={sceneReady || undefined}
+        aria-hidden="true"
+      >
         <Canvas
           className={styles.canvas}
           // three r184 deprecated PCFSoftShadowMap (R3F's default for
@@ -390,11 +505,12 @@ export function Desk() {
           dpr={isMobile ? [1, 1.5] : [1, 2]}
           gl={{ antialias: true, alpha: false }}
           camera={{
-            position: [1.75, 1.55, 2.7],
+            position: WIDE_POS,
             fov: isMobile ? 56 : 42,
             near: 0.05,
             far: 30,
           }}
+          onCreated={() => setSceneReady(true)}
         >
           <color attach="background" args={["#0b0e20"]} />
           <fog attach="fog" args={["#0b0e20", 5.5, 11]} />
@@ -404,23 +520,43 @@ export function Desk() {
               monSheen={monSheen}
               padSub={padSub}
               padSheen={padSheen}
-              padLive={progress > 0.6}
+              padLive={progress > T.monExit[0]}
               screensLive={!isMobile}
-              onMonitor={() => goTo(0.215)}
-              onPad={() => goTo(0.73)}
+              onMonitor={() => goToFile(0)}
+              onPad={goToCanvas}
+              onJumpFile={goToFile}
             />
             <CameraRig progressRef={progressRef} reduced={reduced} isMobile={isMobile} />
             <Ambience reduced={reduced} />
           </Suspense>
         </Canvas>
       </div>
+      <div className={styles.vignette} aria-hidden="true" />
+      <div
+        className={styles.bar}
+        data-pos="top"
+        style={{ transform: `scaleY(${bars})` }}
+        aria-hidden="true"
+      />
+      <div
+        className={styles.bar}
+        data-pos="bottom"
+        style={{ transform: `scaleY(${bars})` }}
+        aria-hidden="true"
+      />
 
-      <HeroOverlay opacity={heroOpacity} />
+      <HeroOverlay opacity={heroOpacity} onFile={goToFile} onCanvas={goToCanvas} />
       {isMobile ? (
         <MobilePanels progress={progress} ideSub={ideSub} padSub={padSub} />
       ) : null}
-      <ContactOverlay t={contactT} />
-      <Hud progress={progress} phase={phase} />
+      <Outro t={contactT} finaleT={finaleT} reduced={reduced} onTop={() => goTo(0)} />
+      <Hud
+        progress={progress}
+        phase={phase}
+        chapter={chapter}
+        onChapter={(i) => goTo(CHAPTERS[i].at)}
+      />
+      <Transcript />
 
       {finePointer && !reduced ? <Cursor /> : null}
     </div>
@@ -430,7 +566,7 @@ export function Desk() {
 /* ─────────── Mobile: room becomes the backdrop; screens become panels ───────────
    A landscape monitor inside a portrait viewport can't be both framed and
    readable, so on phones the dolly stays wide (slow push-in) and the IDE /
-   canvas render as full-width DOM panels on the same scroll timeline — same
+   canvas render as full-width DOM panels on the same scroll timeline. Same
    typing scrub, same pencil writing. */
 
 const panelOpacity = (p: number, from: number, to: number, ramp = 0.03) =>
@@ -444,7 +580,7 @@ function MobilePanels({
   const ideV = panelOpacity(progress, T.monDive[0], T.monExit[1]);
   const padV = panelOpacity(progress, T.padDive[0], T.padExit[1]);
 
-  // PadScreen is laid out in absolute px on a 380×270 design canvas —
+  // PadScreen is laid out in absolute px on a 380×270 design canvas, so
   // scale it to the viewport instead of reflowing it.
   const [vw, setVw] = useState(390);
   useEffect(() => {
@@ -459,19 +595,27 @@ function MobilePanels({
     <>
       <section
         className={styles.mobilePanel}
-        style={{ opacity: ideV, visibility: ideV > 0 ? "visible" : "hidden" }}
-        aria-hidden={ideV === 0}
+        style={{
+          opacity: ideV,
+          visibility: ideV > 0 ? "visible" : "hidden",
+          transform: `translateY(${(1 - ideV) * 18}px)`,
+        }}
+        aria-hidden="true"
       >
         <div className={styles.mobileIdeBox}>
           <IdeScreen sub={ideSub} />
         </div>
-        <p className={styles.mobileCaption}>the IDE — where it&apos;s built</p>
+        <p className={styles.mobileCaption}>The monitor. Where it gets built.</p>
       </section>
 
       <section
         className={styles.mobilePanel}
-        style={{ opacity: padV, visibility: padV > 0 ? "visible" : "hidden" }}
-        aria-hidden={padV === 0}
+        style={{
+          opacity: padV,
+          visibility: padV > 0 ? "visible" : "hidden",
+          transform: `translateY(${(1 - padV) * 18}px)`,
+        }}
+        aria-hidden="true"
       >
         <div
           className={styles.mobilePadFrame}
@@ -484,25 +628,10 @@ function MobilePanels({
             <PadScreen sub={padSub} />
           </div>
         </div>
-        <p className={styles.mobileCaption}>the canvas — where it&apos;s planned</p>
+        <p className={styles.mobileCaption}>The iPad. Where it gets planned.</p>
       </section>
     </>
   );
-}
-
-function phaseFor(progress: number): string {
-  if (progress < T.monDive[0]) return "the desk";
-  if (progress < T.monExit[1]) return "the IDE — where it's built";
-  if (progress < T.padExit[0]) return "the canvas — where it's planned";
-  return "say hi";
-}
-
-/** Snap progress to the nearest held framing for prefers-reduced-motion. */
-function nearestCut(p: number): number {
-  if (p < (T.monDive[0] + T.monDive[1]) / 2) return 0;
-  if (p < (T.monExit[0] + T.monExit[1]) / 2) return (T.ide[0] + T.ide[1]) / 2;
-  if (p < (T.padExit[0] + T.padExit[1]) / 2) return (T.pad[0] + T.pad[1]) / 2;
-  return 1;
 }
 
 /* ─────────── Camera rig ─────────── */
@@ -513,15 +642,17 @@ const TMP_UP = new THREE.Vector3();
 const TMP_A = new THREE.Vector3();
 const TMP_B = new THREE.Vector3();
 
-function lerpKey(
-  out: THREE.Vector3,
-  a: [number, number, number],
-  b: [number, number, number],
-  t: number,
-): THREE.Vector3 {
+function lerpKey(out: THREE.Vector3, a: Vec3, b: Vec3, t: number): THREE.Vector3 {
   TMP_A.set(a[0], a[1], a[2]);
   TMP_B.set(b[0], b[1], b[2]);
   return out.copy(TMP_A).lerp(TMP_B, t);
+}
+
+/** A key's camera position, with close-ups pulled back to fit the viewport. */
+function keyPos(out: THREE.Vector3, key: CamKey, monDist: number, padDist: number) {
+  if (key.fit === "mon") return out.set(SCREEN.pos.x, SCREEN.pos.y, SCREEN.pos.z + monDist);
+  if (key.fit === "pad") return out.set(PAD.pos.x, PAD.pos.y + padDist, PAD.pos.z);
+  return out.set(key.pos[0], key.pos[1], key.pos[2]);
 }
 
 function CameraRig({
@@ -534,7 +665,7 @@ function CameraRig({
   isMobile: boolean;
 }>) {
   // Scroll wheels deliver stepped deltas; damping the progress per-frame turns
-  // those steps into a continuous glide — this is what makes the dolly feel
+  // those steps into a continuous glide, which is what makes the dolly feel
   // high-refresh instead of notchy.
   const smoothed = useRef(0);
   const pointer = useRef({ x: 0, y: 0 });
@@ -548,18 +679,32 @@ function CameraRig({
       smoothed.current = THREE.MathUtils.damp(smoothed.current, raw, 4.5, delta);
       p = smoothed.current;
     }
+    const time = state.clock.elapsedTime;
+    // Opening move: the shot starts a little further back and settles in.
+    const settle = reduced ? 0 : (1 - Math.min(1, time / 3.2)) ** 3 * (1 - mapRange(p, 0, 0.05, 0, 1));
 
-    // Mobile: the room is a cinematic backdrop — wide framing with a slow
+    // Mobile: the room is a cinematic backdrop. Wide framing with a slow
     // push-in; the story panels live in the DOM instead of the screens.
     if (isMobile) {
-      const time = state.clock.elapsedTime;
       const sway = reduced ? 0 : Math.sin(time * 0.25) * 0.04;
       const cam = state.camera;
-      cam.position.set(1.0 - p * 0.5 + sway, 1.62, 4.0 - p * 1.1);
+      cam.position.set(1.0 - p * 0.5 + sway, 1.62 + settle * 0.12, 4.0 - p * 1.1 + settle * 0.7);
       cam.up.set(0, 1, 0);
-      cam.lookAt(0, 1.02, -0.15);
+      // Under the title the camera tilts down, which lifts the desk into the
+      // top of the frame, clear of the text. It levels out as the title goes.
+      cam.lookAt(0, 0.5 + 0.52 * smooth(mapRange(p, 0.02, T.monDive[1], 0, 1)), -0.15);
       return;
     }
+
+    // Solve the close-up distances for this viewport so the whole screen is
+    // in frame on narrow windows too, with room left for the HUD.
+    const cam = state.camera as THREE.PerspectiveCamera;
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+    const aspect = state.size.width / Math.max(1, state.size.height);
+    const fitDist = (w: number, h: number, margin: number) =>
+      Math.max(h / (2 * tanHalf), w / (2 * tanHalf * aspect)) * margin;
+    const monDist = fitDist(SCREEN.w + 0.05, SCREEN.h + 0.05, 1.16);
+    const padDist = fitDist(PAD.w + 0.02, PAD.h + 0.02, 1.2);
 
     let i = 0;
     while (i < CAM_KEYS.length - 2 && p > CAM_KEYS[i + 1].t) i++;
@@ -568,38 +713,30 @@ function CameraRig({
     const span = b.t - a.t || 1;
     const t = smooth(Math.min(1, Math.max(0, (p - a.t) / span)));
 
-    lerpKey(TMP_POS, a.pos, b.pos, t);
+    keyPos(TMP_A, a, monDist, padDist);
+    keyPos(TMP_B, b, monDist, padDist);
+    TMP_POS.copy(TMP_A).lerp(TMP_B, t);
     lerpKey(TMP_LOOK, a.look, b.look, t);
     lerpKey(TMP_UP, a.up, b.up, t).normalize();
 
     // Handheld sway + mouse parallax, damped near the screens so the close-up
-    // framing stays steady enough to read. The pointer itself is smoothed —
-    // raw mouse events arrive stepwise and would jitter the camera.
+    // framing stays steady enough to read. The pointer itself is smoothed,
+    // because raw mouse events arrive stepwise and would jitter the camera.
     const closeness = Math.max(
-      1 - Math.abs(p - (T.ide[0] + T.ide[1]) / 2) / 0.3,
-      1 - Math.abs(p - (T.pad[0] + T.pad[1]) / 2) / 0.25,
+      1 - Math.abs(p - (T.ide[0] + T.ide[1]) / 2) / ((T.ide[1] - T.ide[0]) / 2 + 0.06),
+      1 - Math.abs(p - (T.pad[0] + T.pad[1]) / 2) / ((T.pad[1] - T.pad[0]) / 2 + 0.06),
       0,
     );
-    const steady = 1 - 0.82 * Math.min(1, closeness);
+    const steady = 1 - Math.min(1, closeness * 3);
     if (!reduced) {
-      const time = state.clock.elapsedTime;
-      pointer.current.x = THREE.MathUtils.damp(
-        pointer.current.x,
-        state.pointer.x,
-        5,
-        delta,
-      );
-      pointer.current.y = THREE.MathUtils.damp(
-        pointer.current.y,
-        state.pointer.y,
-        5,
-        delta,
-      );
-      TMP_POS.x += (Math.sin(time * 0.31) * 0.018 + pointer.current.x * 0.05) * steady;
-      TMP_POS.y += (Math.cos(time * 0.23) * 0.012 + pointer.current.y * 0.035) * steady;
+      pointer.current.x = THREE.MathUtils.damp(pointer.current.x, state.pointer.x, 5, delta);
+      pointer.current.y = THREE.MathUtils.damp(pointer.current.y, state.pointer.y, 5, delta);
+      TMP_POS.x += (Math.sin(time * 0.31) * 0.018 + pointer.current.x * 0.06) * steady;
+      TMP_POS.y += (Math.cos(time * 0.23) * 0.012 + pointer.current.y * 0.04) * steady;
+      TMP_POS.z += settle * 0.7;
+      TMP_POS.y += settle * 0.12;
     }
 
-    const cam = state.camera;
     cam.position.copy(TMP_POS);
     cam.up.copy(TMP_UP);
     cam.lookAt(TMP_LOOK);
@@ -626,6 +763,7 @@ function Room({
   screensLive,
   onMonitor,
   onPad,
+  onJumpFile,
 }: Readonly<{
   ideSub: number;
   monSheen: number;
@@ -635,6 +773,7 @@ function Room({
   screensLive: boolean;
   onMonitor: () => void;
   onPad: () => void;
+  onJumpFile: (index: number) => void;
 }>) {
   return (
     <group>
@@ -644,6 +783,7 @@ function Room({
         monSheen={monSheen}
         live={screensLive}
         onActivate={onMonitor}
+        onJumpFile={onJumpFile}
       />
       <Ipad
         padSub={padSub}
@@ -681,8 +821,8 @@ const StaticRoom = memo(function StaticRoom() {
 function Lights() {
   return (
     <>
-      <ambientLight intensity={0.16} color="#9db4ff" />
-      <hemisphereLight args={["#36406e", "#0a0c18", 0.5]} />
+      <ambientLight intensity={0.24} color="#9db4ff" />
+      <hemisphereLight args={["#36406e", "#0a0c18", 0.7]} />
       {/* Lamp — the warm key light */}
       <spotLight
         position={[1.05, 1.62, -0.18]}
@@ -982,12 +1122,17 @@ function Monitor({
   monSheen,
   live,
   onActivate,
+  onJumpFile,
 }: Readonly<{
   ideSub: number;
   monSheen: number;
   live: boolean;
   onActivate: () => void;
+  onJumpFile: (index: number) => void;
 }>) {
+  // In the wide shot the whole monitor is one click target. Once the camera
+  // is inside it, the tabs and file tree take over.
+  const wide = monSheen > 0.3;
   const glowRef = useRef<THREE.PointLight>(null);
   const bezelMat = useRef<THREE.MeshStandardMaterial>(null);
   const { hovered, handlers } = useDeviceHover();
@@ -1003,7 +1148,7 @@ function Monitor({
     if (bezelMat.current) {
       bezelMat.current.emissiveIntensity = THREE.MathUtils.damp(
         bezelMat.current.emissiveIntensity,
-        hovered ? 0.55 : 0,
+        hovered && wide ? 0.55 : 0,
         8,
         delta,
       );
@@ -1015,9 +1160,9 @@ function Monitor({
       position={SCREEN.pos.toArray()}
       onClick={(e) => {
         e.stopPropagation();
-        onActivate();
+        if (wide) onActivate();
       }}
-      onPointerOver={handlers.onPointerOver}
+      onPointerOver={wide ? handlers.onPointerOver : undefined}
       onPointerOut={handlers.onPointerOut}
     >
       {/* Bezel */}
@@ -1031,13 +1176,13 @@ function Monitor({
           emissiveIntensity={0}
         />
       </RoundedBox>
-      {hovered && monSheen > 0.35 ? (
+      {hovered && wide ? (
         <Html
           position={[0, SCREEN.h / 2 + 0.12, 0.05]}
           center
           wrapperClass={styles.deviceTagWrap}
         >
-          <span className={styles.deviceTag}>click — into the IDE</span>
+          <span className={styles.deviceTag}>Open the IDE</span>
         </Html>
       ) : null}
       {/* Emissive screen plate (read as glow from the wide shot) */}
@@ -1077,13 +1222,13 @@ function Monitor({
             style={{
               width: 560,
               height: 330,
-              pointerEvents: monSheen > 0.3 ? "auto" : "none",
+              pointerEvents: wide ? "auto" : "none",
             }}
-            onClick={onActivate}
+            onClick={wide ? onActivate : undefined}
             onMouseEnter={handlers.onPointerOver}
             onMouseLeave={handlers.onPointerOut}
           >
-            <IdeScreen sub={ideSub} />
+            <IdeScreen sub={ideSub} termWidth={92} onJump={wide ? undefined : onJumpFile} />
             <div className={styles.screenSheen} style={{ opacity: monSheen * 0.85 }} />
           </div>
         </Html>
@@ -1121,7 +1266,7 @@ function Ipad({
     if (bodyMat.current) {
       bodyMat.current.emissiveIntensity = THREE.MathUtils.damp(
         bodyMat.current.emissiveIntensity,
-        hovered ? 0.5 : 0,
+        hovered && !live ? 0.5 : 0,
         8,
         delta,
       );
@@ -1134,9 +1279,9 @@ function Ipad({
       rotation={[0, PAD.rotY, 0]}
       onClick={(e) => {
         e.stopPropagation();
-        onActivate();
+        if (!live) onActivate();
       }}
-      onPointerOver={handlers.onPointerOver}
+      onPointerOver={live ? undefined : handlers.onPointerOver}
       onPointerOut={handlers.onPointerOut}
     >
       {/* Invisible hit proxy — a flat tablet seen at an angle projects to a
@@ -1181,7 +1326,7 @@ function Ipad({
       ) : null}
       {hovered && !live ? (
         <Html position={[0, 0.14, 0]} center wrapperClass={styles.deviceTagWrap}>
-          <span className={styles.deviceTag}>click — into the plan</span>
+          <span className={styles.deviceTag}>Open the canvas</span>
         </Html>
       ) : null}
       {/* Apple Pencil resting beside the pad */}
@@ -1353,7 +1498,7 @@ function Lamp() {
 
 /* ─────────── Ambience: dust motes + steam ─────────── */
 
-const DUST_COUNT = 110;
+const DUST_COUNT = 70;
 const DUST_BASE = (() => {
   const arr = new Float32Array(DUST_COUNT * 3);
   let s = 1357911;
@@ -1369,19 +1514,35 @@ const DUST_BASE = (() => {
   return arr;
 })();
 
-const DUST_MAT = new THREE.PointsMaterial({
-  size: 0.008,
-  color: "#ffd9a0",
-  transparent: true,
-  opacity: 0.4,
-  depthWrite: false,
-});
+/** A soft round sprite, so the motes read as dust and not as square pixels. */
+function makeDustMaterial(): THREE.PointsMaterial {
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+  const glow = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  glow.addColorStop(0, "rgba(255, 255, 255, 1)");
+  glow.addColorStop(0.4, "rgba(255, 255, 255, 0.5)");
+  glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 32, 32);
+  return new THREE.PointsMaterial({
+    size: 0.014,
+    map: new THREE.CanvasTexture(canvas),
+    color: "#ffd9a0",
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+  });
+}
 
 const STEAM_COUNT = 4;
 
 function Ambience({ reduced }: Readonly<{ reduced: boolean }>) {
   const dustRef = useRef<THREE.Points>(null);
   const steamRefs = useRef<(THREE.Mesh | null)[]>([]);
+  // Client-only (R3F children never render during SSR), so document is safe.
+  const dustMat = useMemo(() => makeDustMaterial(), []);
 
   useFrame((state) => {
     if (reduced) return;
@@ -1419,7 +1580,7 @@ function Ambience({ reduced }: Readonly<{ reduced: boolean }>) {
         <bufferGeometry>
           <bufferAttribute attach="attributes-position" args={[DUST_BASE.slice(), 3]} />
         </bufferGeometry>
-        <primitive object={DUST_MAT} attach="material" />
+        <primitive object={dustMat} attach="material" />
       </points>
       {/* Steam wisps above the mug */}
       <group position={[-0.52, 0.86, 0.28]}>
@@ -1447,16 +1608,70 @@ function Ambience({ reduced }: Readonly<{ reduced: boolean }>) {
 
 /* ─────────── IDE (DOM, mounted on the monitor) ─────────── */
 
-function IdeScreen({ sub }: Readonly<{ sub: number }>) {
-  const idx = Math.min(CASE_FILES.length - 1, Math.floor(sub));
+function IdeItem({
+  className,
+  active,
+  status,
+  onClick,
+  children,
+}: Readonly<{
+  className: string;
+  active?: boolean;
+  status?: "added" | "deleted";
+  onClick?: () => void;
+  children: React.ReactNode;
+}>) {
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        tabIndex={-1}
+        className={`${className} ${styles.ideJump}`}
+        data-active={active}
+        data-status={status}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
+      >
+        {children}
+      </button>
+    );
+  }
+  return (
+    <span className={className} data-active={active} data-status={status}>
+      {children}
+    </span>
+  );
+}
+
+function IdeScreen({
+  sub,
+  termWidth,
+  onJump,
+}: Readonly<{
+  sub: number;
+  /** Wrap terminal output at this many chars (the 3D screen cannot reflow). */
+  termWidth?: number;
+  /** When set, tabs and tree entries are buttons that jump to that file. */
+  onJump?: (index: number) => void;
+}>) {
+  const idx = Math.min(IDE_FILES.length - 1, Math.floor(sub));
   const frac = Math.min(1, Math.max(0, sub - idx));
-  const entry = CASE_FILES[idx];
+  const entry = IDE_FILES[idx];
+  const done = sub >= IDE_FILES.length;
 
   const total = codeCharCount(entry.code);
-  const typeT = sub >= CASE_FILES.length ? 1 : mapRange(frac, 0.04, 0.72, 0, 1);
+  const typeT = done ? 1 : mapRange(frac, 0.03, 0.74, 0, 1);
   const visibleChars = Math.floor(typeT * total);
-  const termT = sub >= CASE_FILES.length ? 1 : mapRange(frac, 0.76, 0.98, 0, 1);
-  const termVisible = Math.ceil(termT * entry.term.length);
+  const termLines = entry.term.flatMap((line): TermLine[] =>
+    line.kind === "out" && termWidth
+      ? wrapText(line.text, termWidth).map((text) => ({ text, kind: "out" }))
+      : [line],
+  );
+  const termT = done ? 1 : mapRange(frac, 0.78, 0.96, 0, 1);
+  const termVisible = Math.ceil(termT * termLines.length);
+  const jump = (i: number) => (onJump ? () => onJump(i) : undefined);
 
   return (
     <div className={styles.ide}>
@@ -1465,86 +1680,98 @@ function IdeScreen({ sub }: Readonly<{ sub: number }>) {
         <span className={styles.light} data-c="y" />
         <span className={styles.light} data-c="g" />
         <span className={styles.ideTitle}>
-          {profile.name.toLowerCase().replaceAll(" ", "-")} — portfolio
+          {entry.folder}/{entry.file}
+        </span>
+        <span className={styles.ideCount}>
+          {idx + 1}/{IDE_FILES.length}
         </span>
       </div>
       <div className={styles.ideBody}>
         <div className={styles.ideSidebar}>
-          <p className={styles.ideTreeHead}>cases/</p>
-          {CASE_FILES.map((f, i) => {
-            // How far this case's chapter has progressed (1 once passed).
-            let caseFrac = 0;
-            if (i < idx) caseFrac = 1;
-            else if (i === idx) caseFrac = frac;
+          {(["cases", "career"] as const).map((folder) => (
+            <div key={folder}>
+              <p className={styles.ideTreeHead}>{folder}/</p>
+              {IDE_FILES.map((f, i) => {
+                if (f.folder !== folder) return null;
+                // How far this file's chapter has progressed (1 once passed).
+                let fileFrac = 0;
+                if (i < idx) fileFrac = 1;
+                else if (i === idx) fileFrac = frac;
 
-            // The InfoPhone rebuild told in the file tree: the Flutter file
-            // gets deleted, two native files take its place.
-            if (f.case.id === "infophone") {
-              return (
-                <div key={f.file}>
-                  <p
+                // The InfoPhone rebuild told in the file tree: the Flutter
+                // file gets deleted, two native files take its place.
+                if (f.id === "infophone") {
+                  return (
+                    <div key={f.file}>
+                      <span
+                        className={styles.ideFile}
+                        data-status={fileFrac > 0.02 ? "deleted" : undefined}
+                      >
+                        infophone.dart
+                        {fileFrac > 0.02 ? (
+                          <span className={styles.fileMark} data-m="d">
+                            D
+                          </span>
+                        ) : null}
+                      </span>
+                      {fileFrac > 0.04 ? (
+                        <IdeItem
+                          className={styles.ideFile}
+                          active={i === idx}
+                          status="added"
+                          onClick={jump(i)}
+                        >
+                          infophone.swift
+                          <span className={styles.fileMark} data-m="a">
+                            A
+                          </span>
+                        </IdeItem>
+                      ) : null}
+                      {fileFrac > 0.09 ? (
+                        <span className={styles.ideFile} data-status="added">
+                          infophone.kt
+                          <span className={styles.fileMark} data-m="a">
+                            A
+                          </span>
+                        </span>
+                      ) : null}
+                    </div>
+                  );
+                }
+                return (
+                  <IdeItem
+                    key={f.file}
                     className={styles.ideFile}
-                    data-status={caseFrac > 0.02 ? "deleted" : undefined}
+                    active={i === idx}
+                    onClick={jump(i)}
                   >
-                    infophone.dart
-                    {caseFrac > 0.02 ? (
-                      <span className={styles.fileMark} data-m="d">
-                        D
-                      </span>
-                    ) : null}
-                  </p>
-                  {caseFrac > 0.04 ? (
-                    <p
-                      className={styles.ideFile}
-                      data-active={i === idx}
-                      data-status="added"
-                    >
-                      infophone.swift
-                      <span className={styles.fileMark} data-m="a">
-                        A
-                      </span>
-                    </p>
-                  ) : null}
-                  {caseFrac > 0.09 ? (
-                    <p className={styles.ideFile} data-status="added">
-                      infophone.kt
-                      <span className={styles.fileMark} data-m="a">
-                        A
-                      </span>
-                    </p>
-                  ) : null}
-                </div>
-              );
-            }
-            return (
-              <p key={f.file} className={styles.ideFile} data-active={i === idx}>
-                {f.file}
-              </p>
-            );
-          })}
-          <p className={styles.ideTreeHead}>notes/</p>
-          <p className={styles.ideFile}>philosophy.md</p>
+                    {f.file}
+                  </IdeItem>
+                );
+              })}
+            </div>
+          ))}
         </div>
         <div className={styles.ideMain}>
           <div className={styles.ideTabs}>
-            {CASE_FILES.map((f, i) => (
-              <span key={f.file} className={styles.ideTab} data-active={i === idx}>
+            {IDE_FILES.map((f, i) => (
+              <IdeItem
+                key={f.file}
+                className={styles.ideTab}
+                active={i === idx}
+                onClick={jump(i)}
+              >
                 {f.file}
-              </span>
+              </IdeItem>
             ))}
           </div>
           <CodeBlock lines={entry.code} visibleChars={visibleChars} />
           <div className={styles.terminal}>
-            {entry.term.slice(0, termVisible).map((line) => (
-              <p key={line} className={styles.termLine}>
-                {line}
+            {termLines.slice(0, termVisible).map((line, i) => (
+              <p key={i} className={styles.termLine} data-kind={line.kind}>
+                {line.text}
               </p>
             ))}
-            {termVisible > 0 && termVisible >= entry.term.length ? (
-              <p className={styles.termLine}>
-                <span className={styles.termOk}>exit 0</span>
-              </p>
-            ) : null}
           </div>
         </div>
       </div>
@@ -1585,13 +1812,20 @@ function CodeBlock({
     );
     if (exhaustedHere) break;
   }
-  return <pre className={styles.code}>{out}</pre>;
+  // .code is a bottom-anchored viewport: once the file outgrows it, the view
+  // follows the caret the way an editor does.
+  return (
+    <pre className={styles.code}>
+      <div className={styles.codeInner}>{out}</div>
+    </pre>
+  );
 }
 
 /* ─────────── iPad canvas (DOM, mounted on the iPad) ─────────── */
 
-// Quadratic bezier the pencil draws: from the "shipped" lane to the big idea.
-const ARROW = { p0: { x: 64, y: 212 }, c: { x: 170, y: 130 }, p1: { x: 252, y: 96 } };
+// Quadratic bezier the pencil draws: from what is on his plate now to the
+// thing he believes about it.
+const ARROW = { p0: { x: 246, y: 208 }, c: { x: 314, y: 206 }, p1: { x: 302, y: 160 } };
 
 function bezier(t: number) {
   const u = 1 - t;
@@ -1601,35 +1835,66 @@ function bezier(t: number) {
   };
 }
 
-const appear = (sub: number, from: number, span = 0.1) =>
+// Arrowhead: two short strokes swept back from the tip along the tangent.
+const ARROW_HEAD = (() => {
+  const angle = Math.atan2(ARROW.c.y - ARROW.p1.y, ARROW.c.x - ARROW.p1.x);
+  const wing = (offset: number) =>
+    `${(ARROW.p1.x + Math.cos(angle + offset) * 9).toFixed(1)} ${(ARROW.p1.y + Math.sin(angle + offset) * 9).toFixed(1)}`;
+  return `M ${wing(0.5)} L ${ARROW.p1.x} ${ARROW.p1.y} L ${wing(-0.5)}`;
+})();
+
+const appear = (sub: number, from: number, span = 0.08) =>
   mapRange(sub, from, from + span, 0, 1);
 
 // Where each sticky note sits in the 380×270 canvas (px).
-const notePos = (i: number) => ({ x: 38 + i * 114, y: i === 1 ? 140 : 92 });
+const NOTE_POS = [
+  { x: 14, y: 40, rot: -3 },
+  { x: 118, y: 46, rot: 2.5 },
+  { x: 22, y: 112, rot: 2 },
+  { x: 126, y: 118, rot: -2 },
+];
+const QUOTE_POS = { x: 240, y: 36 };
+
+// Character offset at which each line of the quote starts being written.
+const QUOTE_STARTS = philosophy.quote.map((_, i) =>
+  philosophy.quote.slice(0, i).reduce((n, l) => n + l.length, 0),
+);
+const QUOTE_TOTAL = philosophy.quote.reduce((n, l) => n + l.length, 0);
+
+const PAD_NOTES = toolkit.product.slice(0, NOTE_POS.length);
+const CURRENT_ROLE = experience[0];
+// Only the products the current role still lists as running.
+const CURRENT_PRODUCTS = (CURRENT_ROLE?.subProducts ?? []).filter((s) =>
+  s.period.includes("present"),
+);
+const PAD_HEADING = CURRENT_ROLE
+  ? `${CURRENT_ROLE.title}, ${CURRENT_ROLE.company}`
+  : profile.currentRole;
 
 function PadScreen({ sub }: Readonly<{ sub: number }>) {
-  const productNotes = toolkit.product.slice(0, 3);
-  const drawT = mapRange(sub, 0.58, 0.85, 0, 1);
-  const quote = philosophy.quote.join(" ");
+  const drawT = mapRange(sub, 0.74, 0.9, 0, 1);
 
   // Handwriting scrub: text appears character by character as the pencil
   // "writes" it (scroll back and it un-writes).
-  const write = (text: string, from: number, span = 0.09) => {
+  const write = (text: string, from: number, span = 0.07) => {
     const t = mapRange(sub, from, from + span, 0, 1);
     return text.slice(0, Math.ceil(t * text.length));
   };
 
+  // The quote is written line by line with one continuous stroke budget.
+  const quoteBudget = Math.ceil(mapRange(sub, 0.56, 0.7, 0, 1) * QUOTE_TOTAL);
+
   // The pencil visits whatever is currently being written, then draws the
   // arrow. CSS transitions smooth the hops between stations.
   const writers = [
-    { from: 0.02, to: 0.12, x: 190, y: 30 },
-    ...productNotes.map((_, i) => ({
-      from: 0.18 + i * 0.1,
-      to: 0.27 + i * 0.1,
-      x: notePos(i).x + 58,
-      y: notePos(i).y + 40,
+    { from: 0.02, to: 0.11, x: 150, y: 26 },
+    ...PAD_NOTES.map((_, i) => ({
+      from: 0.22 + i * 0.08,
+      to: 0.29 + i * 0.08,
+      x: NOTE_POS[i].x + 58,
+      y: NOTE_POS[i].y + 40,
     })),
-    { from: 0.44, to: 0.56, x: 298, y: 70 },
+    { from: 0.56, to: 0.7, x: QUOTE_POS.x + 70, y: QUOTE_POS.y + 60 },
   ];
   const writer = writers.find((w) => sub >= w.from && sub <= w.to);
   let pencil: { x: number; y: number; mode: "write" | "draw" } | null = null;
@@ -1639,42 +1904,57 @@ function PadScreen({ sub }: Readonly<{ sub: number }>) {
   return (
     <div className={styles.pad}>
       <p className={styles.padHeading} style={noteStyle(appear(sub, 0.02), -1)}>
-        {write("product plan — what the code was for", 0.02, 0.1)}
+        {write(PAD_HEADING, 0.02, 0.09)}
       </p>
 
-      <div className={styles.padLane} style={noteStyle(appear(sub, 0.08), 0)}>
-        <span className={styles.padLaneLabel}>shipped</span>
-        {cases.map((c) => (
-          <span key={c.id} className={styles.padMilestone}>
-            ✓ {c.title}
-          </span>
-        ))}
-      </div>
-
-      {productNotes.map((note, i) => (
+      {PAD_NOTES.map((note, i) => (
         <div
           key={note.category}
           className={styles.sticky}
-          data-tone={i % 3}
+          data-tone={i % 4}
           style={{
-            ...noteStyle(appear(sub, 0.16 + i * 0.1), i % 2 === 0 ? -3 : 2.5),
-            left: notePos(i).x,
-            top: notePos(i).y,
+            ...noteStyle(appear(sub, 0.2 + i * 0.08), NOTE_POS[i].rot),
+            left: NOTE_POS[i].x,
+            top: NOTE_POS[i].y,
           }}
         >
           <span className={styles.stickyHead}>{note.category}</span>
-          {write(truncate(note.headline, 60), 0.18 + i * 0.1)}
+          {write(note.headline, 0.22 + i * 0.08)}
         </div>
       ))}
 
       <div
         className={`${styles.sticky} ${styles.stickyBig}`}
         data-tone="big"
-        style={{ ...noteStyle(appear(sub, 0.42), -2), left: "62%", top: "8%" }}
+        style={{
+          ...noteStyle(appear(sub, 0.54), -2),
+          left: QUOTE_POS.x,
+          top: QUOTE_POS.y,
+        }}
       >
-        <span className={styles.stickyHead}>north star</span>
-        {write(truncate(quote, 90), 0.44, 0.12)}
+        {philosophy.quote.map((line, i) => (
+          <span key={line} className={styles.quoteLine}>
+            {line.slice(0, Math.max(0, quoteBudget - QUOTE_STARTS[i]))}
+          </span>
+        ))}
       </div>
+
+      {CURRENT_PRODUCTS.length > 0 ? (
+        <div className={styles.padLane} style={noteStyle(appear(sub, 0.1), 0)}>
+          <span className={styles.padLaneLabel}>on the desk now</span>
+          <div className={styles.padLaneRow}>
+            {CURRENT_PRODUCTS.map((p, i) => (
+              <span
+                key={p.product}
+                className={styles.padMilestone}
+                style={noteStyle(appear(sub, 0.12 + i * 0.04), 0)}
+              >
+                <b>{p.product}</b> {p.period}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <svg className={styles.padSvg} viewBox="0 0 380 270">
         {drawT > 0.004 ? (
@@ -1685,12 +1965,7 @@ function PadScreen({ sub }: Readonly<{ sub: number }>) {
             style={{ strokeDashoffset: 1 - drawT }}
           />
         ) : null}
-        {drawT > 0.96 ? (
-          <path
-            d={`M ${ARROW.p1.x - 9} ${ARROW.p1.y + 7} L ${ARROW.p1.x} ${ARROW.p1.y} L ${ARROW.p1.x - 2} ${ARROW.p1.y + 11}`}
-            className={styles.padArrow}
-          />
-        ) : null}
+        {drawT > 0.96 ? <path d={ARROW_HEAD} className={styles.padArrowHead} /> : null}
       </svg>
 
       <div
@@ -1715,37 +1990,89 @@ function noteStyle(t: number, rot: number): React.CSSProperties {
 
 /* ─────────── Overlays & HUD ─────────── */
 
-function HeroOverlay({ opacity }: Readonly<{ opacity: number }>) {
+const delay = (seconds: number) => ({ "--d": `${seconds}s` }) as React.CSSProperties;
+
+function HeroOverlay({
+  opacity,
+  onFile,
+  onCanvas,
+}: Readonly<{
+  opacity: number;
+  onFile: (index: number) => void;
+  onCanvas: () => void;
+}>) {
+  const live = opacity > 0.3;
   return (
-    <div
+    <header
       className={styles.hero}
-      style={{ opacity, pointerEvents: opacity > 0.3 ? "auto" : "none" }}
+      style={{ opacity, visibility: opacity > 0 ? "visible" : "hidden" }}
     >
-      <p className={styles.heroEyebrow} style={{ "--d": "0.1s" } as React.CSSProperties}>
-        {profile.currentRole} · {profile.location}
-      </p>
-      <h1 className={styles.heroName}>
-        {profile.name.split(" ").map((word, wi) => (
-          <span key={word} className={styles.heroWord}>
-            <span
-              className={styles.heroWordInner}
-              style={{ "--d": `${0.25 + wi * 0.12}s` } as React.CSSProperties}
-            >
-              {word}
-            </span>{" "}
+      <div
+        className={styles.heroInner}
+        style={{
+          pointerEvents: live ? "auto" : "none",
+          transform: `translateY(${(1 - opacity) * -28}px)`,
+        }}
+      >
+        <p className={styles.heroEyebrow} style={delay(0.15)}>
+          <span className={styles.statusDot} data-signal={profile.availability.signal} />
+          {profile.availability.message}
+          <span className={styles.heroLoc}>
+            <span className={styles.heroSep}>/</span>
+            {profile.location}
           </span>
-        ))}
-      </h1>
-      <p className={styles.heroTagline} style={{ "--d": "0.55s" } as React.CSSProperties}>
-        {profile.tagline}
-      </p>
-      <p className={styles.heroIntro} style={{ "--d": "0.7s" } as React.CSSProperties}>
-        {profile.intro}
-      </p>
-      <p className={styles.heroHint} style={{ "--d": "1.1s" } as React.CSSProperties}>
-        scroll — into the screen
-      </p>
-    </div>
+        </p>
+        <h1 className={styles.heroName}>
+          {profile.name.split(" ").map((word, wi) => (
+            <span key={word} className={styles.heroWord}>
+              <span className={styles.heroWordInner} style={delay(0.3 + wi * 0.12)}>
+                {word}
+              </span>{" "}
+            </span>
+          ))}
+        </h1>
+        <p className={styles.heroTagline} style={delay(0.6)}>
+          {profile.tagline}
+        </p>
+        <p className={styles.heroRole} style={delay(0.72)}>
+          {profile.currentRole}
+        </p>
+        <p className={styles.heroIntro} style={delay(0.84)}>
+          {profile.intro}
+        </p>
+        <nav className={styles.heroJump} style={delay(1)} aria-label="Jump to a screen">
+          <span className={styles.heroJumpLabel}>On the monitor</span>
+          {IDE_FILES.map((f, i) => (
+            <button
+              key={f.id}
+              type="button"
+              className={styles.chip}
+              tabIndex={live ? 0 : -1}
+              onClick={() => onFile(i)}
+            >
+              <span className={styles.chipNo}>{String(i + 1).padStart(2, "0")}</span>
+              {f.label}
+            </button>
+          ))}
+          <span className={styles.heroJumpLabel}>On the iPad</span>
+          <button
+            type="button"
+            className={styles.chip}
+            tabIndex={live ? 0 : -1}
+            onClick={onCanvas}
+          >
+            <span className={styles.chipNo}>
+              {String(IDE_FILES.length + 1).padStart(2, "0")}
+            </span>
+            Product notes
+          </button>
+        </nav>
+        <p className={styles.heroHint} style={delay(1.3)}>
+          <span className={styles.heroHintLine} />
+          Scroll to move the camera
+        </p>
+      </div>
+    </header>
   );
 }
 
@@ -1818,44 +2145,127 @@ function Cursor() {
   );
 }
 
-function ContactOverlay({ t }: Readonly<{ t: number }>) {
+/* ─────────── Outro: contact card, then the name set large ─────────── */
+
+const SOCIAL_LINKS = [
+  { label: "LinkedIn", href: profile.socials.linkedin },
+  { label: "GitHub", href: profile.socials.github },
+  { label: "pub.dev", href: profile.socials.pubdev },
+  { label: "X", href: profile.socials.x },
+];
+
+const NAME_WORDS = profile.name.split(" ");
+const NAME_WORD_STARTS = NAME_WORDS.map((_, i) =>
+  NAME_WORDS.slice(0, i).reduce((n, w) => n + w.length, 0),
+);
+const NAME_LETTERS = NAME_WORDS.reduce((n, w) => n + w.length, 0);
+
+function Outro({
+  t,
+  finaleT,
+  reduced,
+  onTop,
+}: Readonly<{ t: number; finaleT: number; reduced: boolean; onTop: () => void }>) {
+  const live = t > 0.5;
+
   return (
-    <div
-      className={styles.contact}
-      style={{
-        opacity: t,
-        pointerEvents: t > 0.5 ? "auto" : "none",
-        transform: `translate(-50%, calc(-50% + ${(1 - t) * 24}px))`,
-      }}
+    <footer
+      className={styles.outro}
+      style={{ opacity: t, visibility: t > 0 ? "visible" : "hidden" }}
     >
-      <p className={styles.contactEyebrow}>One desk. Both screens.</p>
-      <h2 className={styles.contactTitle}>Built it. Planned it. Shipped it.</h2>
-      <p className={styles.contactBody}>{profile.availability.message}</p>
-      <a className={styles.contactEmail} href={`mailto:${profile.email}`}>
-        {profile.email}
-      </a>
-      <ul className={styles.contactSocials}>
-        <li>
-          <a href={profile.socials.linkedin} target="_blank" rel="noreferrer">
-            LinkedIn
-          </a>
-        </li>
-        <li>
-          <a href={profile.socials.github} target="_blank" rel="noreferrer">
-            GitHub
-          </a>
-        </li>
-        <li>
-          <a href={profile.socials.pubdev} target="_blank" rel="noreferrer">
-            pub.dev
-          </a>
-        </li>
-      </ul>
-    </div>
+      <div
+        className={styles.contact}
+        style={{
+          pointerEvents: live ? "auto" : "none",
+          transform: `translateY(${(1 - t) * 28}px) scale(${0.97 + 0.03 * t})`,
+        }}
+      >
+        <p className={styles.contactEyebrow}>
+          <span className={styles.statusDot} data-signal={profile.availability.signal} />
+          {profile.availability.message}
+        </p>
+        <h2 className={styles.contactTitle}>
+          Built on one screen. Planned on the other.
+        </h2>
+        <p className={styles.contactBody}>{profile.currentRole}</p>
+        <a
+          className={styles.contactEmail}
+          href={`mailto:${profile.email}`}
+          tabIndex={live ? 0 : -1}
+        >
+          {profile.email}
+        </a>
+        <ul className={styles.contactSocials}>
+          {SOCIAL_LINKS.map((link) => (
+            <li key={link.label}>
+              <a
+                className={styles.socialLink}
+                href={link.href}
+                target="_blank"
+                rel="noreferrer"
+                tabIndex={live ? 0 : -1}
+              >
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className={styles.finale} style={{ opacity: mapRange(finaleT, 0, 0.25, 0, 1) }}>
+        <div className={styles.finaleMeta}>
+          <span>{profile.location}</span>
+          <button
+            type="button"
+            className={styles.topLink}
+            style={{ pointerEvents: live ? "auto" : "none" }}
+            tabIndex={live ? 0 : -1}
+            onClick={onTop}
+          >
+            Back to the desk
+          </button>
+        </div>
+        <p className={styles.bigName} aria-hidden="true">
+          {NAME_WORDS.map((word, wi) => (
+            <span key={word} className={styles.bigWord}>
+              {[...word].map((letter, li) => {
+                const start = ((NAME_WORD_STARTS[wi] + li) / NAME_LETTERS) * 0.55;
+                const lt = smooth(mapRange(finaleT, start, start + 0.42, 0, 1));
+                return (
+                  <span
+                    key={li}
+                    className={styles.bigLetter}
+                    style={
+                      reduced
+                        ? { opacity: finaleT }
+                        : {
+                            transform: `translateY(${(1 - lt) * 108}%) rotate(${(1 - lt) * 7}deg)`,
+                          }
+                    }
+                  >
+                    {letter}
+                  </span>
+                );
+              })}
+            </span>
+          ))}
+        </p>
+      </div>
+    </footer>
   );
 }
 
-function Hud({ progress, phase }: Readonly<{ progress: number; phase: string }>) {
+function Hud({
+  progress,
+  phase,
+  chapter,
+  onChapter,
+}: Readonly<{
+  progress: number;
+  phase: string;
+  chapter: number;
+  onChapter: (index: number) => void;
+}>) {
   return (
     <>
       <div
@@ -1863,13 +2273,63 @@ function Hud({ progress, phase }: Readonly<{ progress: number; phase: string }>)
         style={{ transform: `scaleX(${progress})` }}
         aria-hidden="true"
       />
-      <div className={styles.brandTag}>
+      <div className={styles.hudScrim} data-pos="top" aria-hidden="true" />
+      <div className={styles.hudScrim} data-pos="bottom" aria-hidden="true" />
+      <div className={styles.brandTag} data-tucked={chapter === 0 || undefined}>
         <span className={styles.brandName}>{profile.name}</span>
-        <span className={styles.brandRole}>{profile.currentRole}</span>
       </div>
+      <nav className={styles.chapters} aria-label="Chapters">
+        {CHAPTERS.map((c, i) => (
+          <button
+            key={c.id}
+            type="button"
+            className={styles.chapter}
+            data-active={i === chapter}
+            aria-current={i === chapter ? "step" : undefined}
+            onClick={() => onChapter(i)}
+          >
+            <span className={styles.chapterNo}>{String(i + 1).padStart(2, "0")}</span>
+            {c.label}
+          </button>
+        ))}
+      </nav>
       <p className={styles.phaseTag} aria-live="polite">
-        {phase}
+        <span key={phase} className={styles.phaseText}>
+          {phase}
+        </span>
       </p>
     </>
+  );
+}
+
+/* ─────────── Transcript ───────────
+   The two screens are pixels inside an aria-hidden canvas. This is the same
+   content as plain markup for screen readers and crawlers. */
+
+function Transcript() {
+  return (
+    <section className={styles.srOnly} aria-label="Case studies and experience">
+      <h2>Case studies</h2>
+      <ul>
+        {cases.map((c) => (
+          <li key={c.id}>
+            <h3>{c.title}</h3>
+            <p>{c.summary}</p>
+            <p>{c.meta.status}</p>
+          </li>
+        ))}
+      </ul>
+      <h2>Experience</h2>
+      <ul>
+        {experience.map((role) => (
+          <li key={`${role.company}:${role.period}`}>
+            <h3>
+              {role.title}, {role.company} ({role.period})
+            </h3>
+            <p>{role.description}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

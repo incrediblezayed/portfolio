@@ -36,6 +36,7 @@ export function Redline() {
           <a href="#history">History</a>
           <a href="#shelf">Shelf</a>
           <a href="#contact">Contact</a>
+          <a href="/let-go">Play it ↗</a>
         </nav>
         <button
           type="button"

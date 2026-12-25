@@ -433,16 +433,16 @@ export const cases: Case[] = [
     number: 3,
     title: "file_saver",
     meta: {
-      year: "First release 11 March 2021 · v0.4.0 May 2026",
+      year: "First release 11 March 2021 · v0.9.0 December 2026",
       duration: "~5 years and counting (active maintenance)",
       role: "Author and sole maintainer",
       stack: "Dart, pub.dev, cross-platform (web + mobile + desktop)",
       status:
-        "Live on pub.dev — 190k+ downloads · 491 likes · 160/160 pub points · v0.4.0 shipped May 2026 · active maintenance",
+        "Live on pub.dev — 425k+ monthly downloads · 504 likes · 150/160 pub points · v0.9.0 shipped December 2026 · active maintenance",
       repoUrl: "https://github.com/incrediblezayed/file_saver",
     },
     summary:
-      "file_saver is an open-source Dart package that saves files cross-platform from Flutter apps — web, mobile, and desktop. I built it in 2021 for a personal project when no existing package handled the web-vs-mobile platform fork cleanly. Five years on, it's at 190k+ monthly downloads with active maintenance — most recent release v0.4.0 (May 2026) added Swift Package Manager support, streaming writes, and Wasm-friendly conditional imports without breaking the public API. This case is about the architectural call I made on day one — how to structure the abstraction — and how it has aged.",
+      "file_saver is an open-source Dart package that saves files cross-platform from Flutter apps — web, mobile, and desktop. I built it in 2021 for a personal project when no existing package handled the web-vs-mobile platform fork cleanly. Five years on, it's at 425k+ monthly downloads with active maintenance — v0.4.0 (May 2026) added Swift Package Manager support, streaming writes, and Wasm-friendly conditional imports without breaking the public API. This case is about the architectural call I made on day one — how to structure the abstraction — and how it has aged.",
     problem: {
       intro: {
         audience: "both",
@@ -604,11 +604,11 @@ export const cases: Case[] = [
         },
       ],
       metrics: [
-        { label: "monthly downloads", value: "190k+", audience: "both" },
-        { label: "likes on pub.dev", value: "491", audience: "both" },
-        { label: "pub points", value: "160/160", audience: "both" },
+        { label: "monthly downloads", value: "425k+", audience: "both" },
+        { label: "likes on pub.dev", value: "504", audience: "both" },
+        { label: "pub points", value: "150/160", audience: "both" },
         { label: "years active", value: "5", audience: "both" },
-        { label: "current release", value: "v0.4.0", audience: "both" },
+        { label: "current release", value: "v0.9.0", audience: "both" },
       ],
     },
     reflection: {
@@ -618,7 +618,7 @@ export const cases: Case[] = [
         "As steward of a widely used package, I should have treated maintainer experience as product surface too. The API was simple for users, but the project was too dependent on one maintainer.",
     },
     prose:
-      "On the eleventh of March, 2021, I published the first version of file_saver to pub.dev. It started as scratch for a project of my own. Flutter had no clean way to save a file that worked across web, iOS, Android, and desktop, and asking dev-users to add four packages for a single feature felt wrong.\n\nThe architectural call was to keep the abstraction monolithic. One package, one import — `FileSaver.saveAs(...)` — with platform-specific files inside, swapped at compile time via conditional imports: `dart:html` for web, `dart:io` for mobile, native channels for desktop. The alternative was the path_provider convention: a platform interface package and per-platform implementation packages. Architecturally cleaner, perhaps, but it would have asked every dev-user to add multiple packages for a single feature. I picked the dev ergonomic over the architectural purity.\n\nFive years on, the architecture has held. The package gets roughly 190,000 downloads a month, sits at 491 likes and a perfect 160/160 pub points, and is still under active maintenance. v0.4.0 shipped this May with Swift Package Manager support for iOS and macOS, streaming writes for both local files and authenticated URL downloads, Wasm-friendly conditional imports, native file-path copying that keeps large inputs out of Dart memory, and Android path-traversal hardening. Every one of those additions slotted into the existing package model. The `FileSaver.saveAs(...)` call signature is unchanged from the very first release.\n\nWhat I would do differently isn't the package — it's the scaffolding around it. Contribution guidelines and a maintainer policy should have been in place from day one; 190k monthly downloads is too much usage for a single bus factor to carry. Tests and CI should have shipped with the first commit, so updates land with confidence rather than caution. And when desktop platforms arrived, I should have explicitly revisited whether the monolithic structure still made sense, rather than letting it absorb them by default.\n\nThe architectural call was right. The discipline around it was the part that needed more from me.",
+      "On the eleventh of March, 2021, I published the first version of file_saver to pub.dev. It started as scratch for a project of my own. Flutter had no clean way to save a file that worked across web, iOS, Android, and desktop, and asking dev-users to add four packages for a single feature felt wrong.\n\nThe architectural call was to keep the abstraction monolithic. One package, one import — `FileSaver.saveAs(...)` — with platform-specific files inside, swapped at compile time via conditional imports: `dart:html` for web, `dart:io` for mobile, native channels for desktop. The alternative was the path_provider convention: a platform interface package and per-platform implementation packages. Architecturally cleaner, perhaps, but it would have asked every dev-user to add multiple packages for a single feature. I picked the dev ergonomic over the architectural purity.\n\nFive years on, the architecture has held. The package gets roughly 425,000 downloads a month, sits at 504 likes and 150/160 pub points, and is still under active maintenance. v0.4.0 shipped this May with Swift Package Manager support for iOS and macOS, streaming writes for both local files and authenticated URL downloads, Wasm-friendly conditional imports, native file-path copying that keeps large inputs out of Dart memory, and Android path-traversal hardening. Every one of those additions slotted into the existing package model. The `FileSaver.saveAs(...)` call signature is unchanged from the very first release.\n\nWhat I would do differently isn't the package — it's the scaffolding around it. Contribution guidelines and a maintainer policy should have been in place from day one; 425k monthly downloads is too much usage for a single bus factor to carry. Tests and CI should have shipped with the first commit, so updates land with confidence rather than caution. And when desktop platforms arrived, I should have explicitly revisited whether the monolithic structure still made sense, rather than letting it absorb them by default.\n\nThe architectural call was right. The discipline around it was the part that needed more from me.",
     brand: {
       // file_saver — gradient (#035AFF → #008FFE) is the author-provided brand.
       // Scale derived in HSL space from #035AFF (no designer-provided scale).
