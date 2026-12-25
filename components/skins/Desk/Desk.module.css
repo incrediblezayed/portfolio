@@ -1560,3 +1560,23 @@
     transition: none;
   }
 }
+
+.finaleCredit {
+  color: inherit;
+  opacity: 0.6;
+  text-decoration: none;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  pointer-events: auto;
+}
+
+.finaleCredit:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .finaleCredit {
+    display: none;
+  }
+}

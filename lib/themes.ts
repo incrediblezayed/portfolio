@@ -85,7 +85,7 @@ export const THEMES: Record<ThemeId, ThemeRegistryEntry> = {
     id: "desk",
     name: "The Desk",
     description:
-      "One dolly shot: into the monitor where the code types itself, then into the iPad where the product gets planned.",
+      "One dolly shot: into the monitor where the code types itself, then into the second screen where the product gets planned.",
     swatch: { background: "#0b0e20", foreground: "#e8ecff", accent: "#ffb454" },
     shortcut: "e",
   },

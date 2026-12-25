@@ -8,7 +8,7 @@ import {
   useMediaQuery,
   useScrollProgress,
 } from "@/lib/useScrollProgress";
-import { Billboard, Html, RoundedBox } from "@react-three/drei";
+import { Html } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import type { RefObject } from "react";
 import {
@@ -22,7 +22,8 @@ import {
 } from "react";
 import * as THREE from "three";
 import styles from "./Desk.module.css";
-import { makeGlowTexture, MonitorBody, StaticRoom } from "./Set";
+import { Post } from "./Post";
+import { ROOM_CREDIT, RoomSet } from "./Room";
 
 /**
  * The Desk: one continuous camera shot through a real 3D room.
@@ -31,7 +32,7 @@ import { makeGlowTexture, MonitorBody, StaticRoom } from "./Set";
  * Scroll dollies the camera over the shoulder into the monitor, where an IDE
  * types each case study out as code and then the role history as a log
  * (scrub-driven, so scrolling back untypes it). The camera pulls out, banks
- * and dives into the iPad lying on the desk, where the product side is
+ * and dives into the second monitor, where the product side is
  * handwritten on a canvas. Final pull-back: contact, and the name set large.
  *
  * Every fact on either screen is read from content/. Nothing is typed here.
@@ -59,17 +60,14 @@ const bell = (p: number, from: number, to: number) =>
 
 /* ─────────── World layout (metres) ─────────── */
 
-// Monitor screen: 0.64 × 0.38 plane facing +z.
-const SCREEN = { pos: new THREE.Vector3(0, 1.18, -0.28), w: 0.64, h: 0.38 };
-// iPad lies flat on the desk, swivelled about Y.
-const PAD = { pos: new THREE.Vector3(0.74, 0.768, 0.2), w: 0.3, h: 0.22, rotY: -0.32 };
-// The pad content's "up" (top edge direction) in world space, used as the
-// camera's up vector when looking straight down at it.
-const PAD_UP = new THREE.Vector3(
-  -Math.sin(PAD.rotY),
-  0,
-  -Math.cos(PAD.rotY),
-).normalize();
+// Two monitors on the desk, measured from the model. The left one runs the
+// IDE, the right one the product canvas. `w` is the width the DOM content
+// covers; `full` is the whole panel.
+const SCREEN = { pos: new THREE.Vector3(-0.168, 1.286, -1.279), w: 0.715, full: 0.753, h: 0.4214, rotY: 0.0673 };
+const PAD = { pos: new THREE.Vector3(0.6096, 1.286, -1.279), w: 0.56, full: 0.753, h: 0.4214, rotY: -0.1161 };
+const normalOf = (rotY: number) => new THREE.Vector3(Math.sin(rotY), 0, Math.cos(rotY));
+const SCREEN_N = normalOf(SCREEN.rotY);
+const PAD_N = normalOf(PAD.rotY);
 
 type Vec3 = [number, number, number];
 
@@ -83,27 +81,26 @@ interface CamKey {
 }
 
 const Y_UP: Vec3 = [0, 1, 0];
-const PAD_CAM_POS: Vec3 = [PAD.pos.x, PAD.pos.y + 0.34, PAD.pos.z];
+const PAD_CAM_POS: Vec3 = [PAD.pos.x + PAD_N.x * 0.7, PAD.pos.y, PAD.pos.z + PAD_N.z * 0.7];
 const PAD_LOOK: Vec3 = [PAD.pos.x, PAD.pos.y, PAD.pos.z];
-const PAD_UP_ARR: Vec3 = [PAD_UP.x, PAD_UP.y, PAD_UP.z];
-const MON_CAM_POS: Vec3 = [SCREEN.pos.x, SCREEN.pos.y, 0.36];
+const MON_CAM_POS: Vec3 = [SCREEN.pos.x + SCREEN_N.x * 0.7, SCREEN.pos.y, SCREEN.pos.z + SCREEN_N.z * 0.7];
 const MON_LOOK: Vec3 = [SCREEN.pos.x, SCREEN.pos.y, SCREEN.pos.z];
 
 // The opening frame looks left of the desk, which slides the desk into the
 // right half of the picture and leaves the left for the title.
-const WIDE_POS: Vec3 = [1.95, 1.58, 3.0];
-const WIDE_LOOK: Vec3 = [-0.9, 1.1, -0.1];
-const END_POS: Vec3 = [-1.7, 1.6, 2.55];
-const END_LOOK: Vec3 = [0, 1.0, -0.05];
+const WIDE_POS: Vec3 = [1.75, 1.75, 2.15];
+const WIDE_LOOK: Vec3 = [-0.75, 1.1, -1.1];
+const END_POS: Vec3 = [-0.95, 1.7, 1.05];
+const END_LOOK: Vec3 = [0.45, 1.15, -1.2];
 
 const CAM_KEYS: CamKey[] = [
   { t: 0, pos: WIDE_POS, look: WIDE_LOOK, up: Y_UP },
   { t: T.monDive[0], pos: WIDE_POS, look: WIDE_LOOK, up: Y_UP },
   { t: T.monDive[1], pos: MON_CAM_POS, look: MON_LOOK, up: Y_UP, fit: "mon" },
   { t: T.monExit[0], pos: MON_CAM_POS, look: MON_LOOK, up: Y_UP, fit: "mon" },
-  { t: T.monExit[1], pos: [1.3, 1.55, 2.1], look: [0.35, 0.95, 0], up: Y_UP },
-  { t: T.padDive[1], pos: PAD_CAM_POS, look: PAD_LOOK, up: PAD_UP_ARR, fit: "pad" },
-  { t: T.padExit[0], pos: PAD_CAM_POS, look: PAD_LOOK, up: PAD_UP_ARR, fit: "pad" },
+  { t: T.monExit[1], pos: [0.5, 1.5, 0.35], look: [0.2, 1.2, -1.28], up: Y_UP },
+  { t: T.padDive[1], pos: PAD_CAM_POS, look: PAD_LOOK, up: Y_UP, fit: "pad" },
+  { t: T.padExit[0], pos: PAD_CAM_POS, look: PAD_LOOK, up: Y_UP, fit: "pad" },
   { t: 0.975, pos: END_POS, look: END_LOOK, up: Y_UP },
   { t: 1, pos: END_POS, look: END_LOOK, up: Y_UP },
 ];
@@ -520,7 +517,8 @@ export function Desk() {
               monSheen={monSheen}
               padSub={padSub}
               padSheen={padSheen}
-              padLive={progress > T.monExit[0]}
+              monLive={progress > T.monDive[0] && progress < T.monExit[1]}
+              padLive={progress > T.monExit[0] && progress < T.padExit[1]}
               screensLive={!isMobile}
               onMonitor={() => goToFile(0)}
               onPad={goToCanvas}
@@ -528,6 +526,7 @@ export function Desk() {
             />
             <CameraRig progressRef={progressRef} reduced={reduced} isMobile={isMobile} />
             <Ambience reduced={reduced} />
+            {isMobile ? null : <Post reduced={reduced} />}
           </Suspense>
         </Canvas>
       </div>
@@ -605,7 +604,7 @@ function MobilePanels({
         <div className={styles.mobileIdeBox}>
           <IdeScreen sub={ideSub} />
         </div>
-        <p className={styles.mobileCaption}>The monitor. Where it gets built.</p>
+        <p className={styles.mobileCaption}>The first screen. Where it gets built.</p>
       </section>
 
       <section
@@ -628,7 +627,7 @@ function MobilePanels({
             <PadScreen sub={padSub} />
           </div>
         </div>
-        <p className={styles.mobileCaption}>The iPad. Where it gets planned.</p>
+        <p className={styles.mobileCaption}>The second screen. Where it gets planned.</p>
       </section>
     </>
   );
@@ -650,8 +649,8 @@ function lerpKey(out: THREE.Vector3, a: Vec3, b: Vec3, t: number): THREE.Vector3
 
 /** A key's camera position, with close-ups pulled back to fit the viewport. */
 function keyPos(out: THREE.Vector3, key: CamKey, monDist: number, padDist: number) {
-  if (key.fit === "mon") return out.set(SCREEN.pos.x, SCREEN.pos.y, SCREEN.pos.z + monDist);
-  if (key.fit === "pad") return out.set(PAD.pos.x, PAD.pos.y + padDist, PAD.pos.z);
+  if (key.fit === "mon") return out.copy(SCREEN.pos).addScaledVector(SCREEN_N, monDist);
+  if (key.fit === "pad") return out.copy(PAD.pos).addScaledVector(PAD_N, padDist);
   return out.set(key.pos[0], key.pos[1], key.pos[2]);
 }
 
@@ -688,11 +687,11 @@ function CameraRig({
     if (isMobile) {
       const sway = reduced ? 0 : Math.sin(time * 0.25) * 0.04;
       const cam = state.camera;
-      cam.position.set(1.0 - p * 0.5 + sway, 1.62 + settle * 0.12, 4.0 - p * 1.1 + settle * 0.7);
+      cam.position.set(0.95 - p * 0.5 + sway, 1.7 + settle * 0.08, 2.25 - p * 1.0 + settle * 0.15);
       cam.up.set(0, 1, 0);
       // Under the title the camera tilts down, which lifts the desk into the
       // top of the frame, clear of the text. It levels out as the title goes.
-      cam.lookAt(0, 0.5 + 0.52 * smooth(mapRange(p, 0.02, T.monDive[1], 0, 1)), -0.15);
+      cam.lookAt(0.2, 0.75 + 0.5 * smooth(mapRange(p, 0.02, T.monDive[1], 0, 1)), -1.25);
       return;
     }
 
@@ -703,8 +702,8 @@ function CameraRig({
     const aspect = state.size.width / Math.max(1, state.size.height);
     const fitDist = (w: number, h: number, margin: number) =>
       Math.max(h / (2 * tanHalf), w / (2 * tanHalf * aspect)) * margin;
-    const monDist = fitDist(SCREEN.w + 0.05, SCREEN.h + 0.05, 1.16);
-    const padDist = fitDist(PAD.w + 0.02, PAD.h + 0.02, 1.2);
+    const monDist = fitDist(SCREEN.full + 0.03, SCREEN.h + 0.03, 1.14);
+    const padDist = fitDist(PAD.full + 0.03, PAD.h + 0.03, 1.14);
 
     let i = 0;
     while (i < CAM_KEYS.length - 2 && p > CAM_KEYS[i + 1].t) i++;
@@ -751,6 +750,7 @@ function Room({
   monSheen,
   padSub,
   padSheen,
+  monLive,
   padLive,
   screensLive,
   onMonitor,
@@ -761,6 +761,7 @@ function Room({
   monSheen: number;
   padSub: number;
   padSheen: number;
+  monLive: boolean;
   padLive: boolean;
   screensLive: boolean;
   onMonitor: () => void;
@@ -769,11 +770,11 @@ function Room({
 }>) {
   return (
     <group>
-      <StaticRoom lite={!screensLive} />
+      <RoomSet />
       <Monitor
         ideSub={ideSub}
         monSheen={monSheen}
-        live={screensLive}
+        live={monLive && screensLive}
         onActivate={onMonitor}
         onJumpFile={onJumpFile}
       />
@@ -787,14 +788,11 @@ function Room({
   );
 }
 
-/* ─────────── Monitor + IDE ─────────── */
+/* ─────────── Monitors: IDE on the left, canvas on the right ─────────── */
 
 function useDeviceHover(): {
   hovered: boolean;
-  handlers: {
-    onPointerOver: (e: { stopPropagation: () => void }) => void;
-    onPointerOut: () => void;
-  };
+  handlers: { onPointerOver: () => void; onPointerOut: () => void };
 } {
   const [hovered, setHovered] = useState(false);
   useEffect(() => {
@@ -804,16 +802,76 @@ function useDeviceHover(): {
       document.body.style.cursor = "";
     };
   }, [hovered]);
-  return {
-    hovered,
-    handlers: {
-      onPointerOver: (e) => {
-        e.stopPropagation();
-        setHovered(true);
-      },
+  const handlers = useMemo(
+    () => ({
+      onPointerOver: () => setHovered(true),
       onPointerOut: () => setHovered(false),
-    },
-  };
+    }),
+    [],
+  );
+  return { hovered, handlers };
+}
+
+/**
+ * One monitor's live face. The model's own screen stays visible from across
+ * the room; the DOM face only mounts while the camera is on its way in, so it
+ * never draws over furniture that stands in front of it.
+ */
+function ScreenFace({
+  at,
+  px,
+  live,
+  sheen,
+  tag,
+  onActivate,
+  children,
+}: Readonly<{
+  at: { pos: THREE.Vector3; w: number; full: number; h: number; rotY: number };
+  px: [number, number];
+  live: boolean;
+  sheen: number;
+  tag: string;
+  onActivate: () => void;
+  children: React.ReactNode;
+}>) {
+  const { hovered, handlers } = useDeviceHover();
+  return (
+    <group
+      position={at.pos.toArray()}
+      rotation={[0, at.rotY, 0]}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!live) onActivate();
+      }}
+      onPointerOver={live ? undefined : handlers.onPointerOver}
+      onPointerOut={handlers.onPointerOut}
+    >
+      {/* Click target in the wide shot; a dark plate behind the DOM face up close */}
+      <mesh position={[0, 0, 0.004]} userData={{ noAO: true }}>
+        <planeGeometry args={[at.full, at.h]} />
+        <meshBasicMaterial color="#0d1117" transparent opacity={live ? 1 : 0} depthWrite={false} toneMapped={false} />
+      </mesh>
+      {hovered && !live ? (
+        <Html position={[0, at.h / 2 + 0.1, 0.05]} center wrapperClass={styles.deviceTagWrap}>
+          <span className={styles.deviceTag}>{tag}</span>
+        </Html>
+      ) : null}
+      {live ? (
+        <Html
+          transform
+          distanceFactor={(at.w * 400) / px[0]}
+          position={[0, 0, 0.006]}
+          style={{ width: px[0], height: px[1], pointerEvents: "none" }}
+          wrapperClass={styles.screenHtml}
+        >
+          <div className={styles.screenSurface} style={{ width: px[0], height: px[1] }}>
+            {children}
+            <div className={styles.screenSheen} style={{ opacity: sheen * 0.85 }} />
+          </div>
+        </Html>
+      ) : null}
+    </group>
+  );
 }
 
 function Monitor({
@@ -829,115 +887,12 @@ function Monitor({
   onActivate: () => void;
   onJumpFile: (index: number) => void;
 }>) {
-  // In the wide shot the whole monitor is one click target. Once the camera
-  // is inside it, the tabs and file tree take over.
-  const wide = monSheen > 0.3;
-  const glowRef = useRef<THREE.PointLight>(null);
-  const bezelMat = useRef<THREE.MeshStandardMaterial>(null);
-  const { hovered, handlers } = useDeviceHover();
-
-  useFrame((state, delta) => {
-    // Subtle screen-light flicker on the room.
-    if (glowRef.current) {
-      const time = state.clock.elapsedTime;
-      glowRef.current.intensity =
-        1.6 + Math.sin(time * 9.7) * 0.12 + Math.sin(time * 23.3) * 0.08;
-    }
-    // Hover: the bezel rim warms up, eased.
-    if (bezelMat.current) {
-      bezelMat.current.emissiveIntensity = THREE.MathUtils.damp(
-        bezelMat.current.emissiveIntensity,
-        hovered && wide ? 0.55 : 0,
-        8,
-        delta,
-      );
-    }
-  });
-
   return (
-    <group
-      position={SCREEN.pos.toArray()}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (wide) onActivate();
-      }}
-      onPointerOver={wide ? handlers.onPointerOver : undefined}
-      onPointerOut={handlers.onPointerOut}
-    >
-      {/* Bezel */}
-      <RoundedBox args={[SCREEN.w + 0.024, SCREEN.h + 0.024, 0.024]} radius={0.008} smoothness={3} castShadow>
-        <meshStandardMaterial
-          ref={bezelMat}
-          color="#0d0f1c"
-          roughness={0.35}
-          metalness={0.6}
-          emissive="#7cc7ff"
-          emissiveIntensity={0}
-        />
-      </RoundedBox>
-      {hovered && wide ? (
-        <Html
-          position={[0, SCREEN.h / 2 + 0.12, 0.05]}
-          center
-          wrapperClass={styles.deviceTagWrap}
-        >
-          <span className={styles.deviceTag}>Open the IDE</span>
-        </Html>
-      ) : null}
-      {/* Emissive screen plate (read as glow from the wide shot) */}
-      <mesh position={[0, 0, 0.0165]}>
-        <planeGeometry args={[SCREEN.w, SCREEN.h]} />
-        <meshStandardMaterial
-          color="#0d1117"
-          emissive="#16314a"
-          emissiveIntensity={1.4}
-          roughness={0.4}
-        />
-      </mesh>
-      {/* Screen light spilling onto the desk & person */}
-      <pointLight
-        ref={glowRef}
-        position={[0, -0.05, 0.5]}
-        intensity={1.6}
-        distance={1.9}
-        decay={1.8}
-        color="#7cc7ff"
-      />
-      {/* Live IDE. The DOM face sits over the mesh and swallows pointer
-          events before the raycaster sees them — so in the wide shot the
-          surface itself takes the click/hover (otherwise only the bezel
-          would be clickable). On mobile the screen stays an emissive glow;
-          the IDE renders as a full-width panel instead. */}
-      {live ? (
-        <Html
-          transform
-          distanceFactor={(SCREEN.w * 400) / 560}
-          position={[0, 0, 0.018]}
-          style={{ width: 560, height: 330, pointerEvents: "none" }}
-          wrapperClass={styles.screenHtml}
-        >
-          <div
-            className={styles.screenSurface}
-            style={{
-              width: 560,
-              height: 330,
-              pointerEvents: wide ? "auto" : "none",
-            }}
-            onClick={wide ? onActivate : undefined}
-            onMouseEnter={handlers.onPointerOver}
-            onMouseLeave={handlers.onPointerOut}
-          >
-            <IdeScreen sub={ideSub} termWidth={92} onJump={wide ? undefined : onJumpFile} />
-            <div className={styles.screenSheen} style={{ opacity: monSheen * 0.85 }} />
-          </div>
-        </Html>
-      ) : null}
-      <MonitorBody w={SCREEN.w} h={SCREEN.h} y={SCREEN.pos.y} />
-    </group>
+    <ScreenFace at={SCREEN} px={[560, 330]} live={live} sheen={monSheen} tag="Open the IDE" onActivate={onActivate}>
+      <IdeScreen sub={ideSub} termWidth={92} onJump={monSheen > 0.3 ? undefined : onJumpFile} />
+    </ScreenFace>
   );
 }
-
-/* ─────────── iPad + canvas ─────────── */
 
 function Ipad({
   padSub,
@@ -950,82 +905,10 @@ function Ipad({
   live: boolean;
   onActivate: () => void;
 }>) {
-  const bodyMat = useRef<THREE.MeshStandardMaterial>(null);
-  const { hovered, handlers } = useDeviceHover();
-
-  useFrame((_, delta) => {
-    if (bodyMat.current) {
-      bodyMat.current.emissiveIntensity = THREE.MathUtils.damp(
-        bodyMat.current.emissiveIntensity,
-        hovered && !live ? 0.5 : 0,
-        8,
-        delta,
-      );
-    }
-  });
-
   return (
-    <group
-      position={PAD.pos.toArray()}
-      rotation={[0, PAD.rotY, 0]}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (!live) onActivate();
-      }}
-      onPointerOver={live ? undefined : handlers.onPointerOver}
-      onPointerOut={handlers.onPointerOut}
-    >
-      {/* Invisible hit proxy — a flat tablet seen at an angle projects to a
-          sliver on screen; this fattens the click/hover target. */}
-      <mesh position={[0, 0.06, 0]}>
-        <boxGeometry args={[PAD.w + 0.14, 0.14, PAD.h + 0.14]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
-      <RoundedBox args={[PAD.w + 0.02, 0.012, PAD.h + 0.02]} radius={0.006} castShadow>
-        <meshStandardMaterial
-          ref={bodyMat}
-          color="#23273f"
-          roughness={0.45}
-          metalness={0.5}
-          emissive="#ffd9a0"
-          emissiveIntensity={0}
-        />
-      </RoundedBox>
-      {/* Sleeping glass — what you see until the camera comes for it. The DOM
-          canvas only mounts when the dolly is close, which also avoids the
-          glancing-angle flicker CSS-3D screens have from across the room. */}
-      <mesh position={[0, 0.0068, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[PAD.w, PAD.h]} />
-        <meshStandardMaterial color="#0a0d1c" roughness={0.18} metalness={0.4} />
-      </mesh>
-      {/* Soft glow above the pad */}
-      <pointLight position={[0, 0.16, 0]} intensity={0.5} distance={0.8} decay={2} color="#fff6da" />
-      {live ? (
-        <Html
-          transform
-          distanceFactor={(PAD.w * 400) / 380}
-          position={[0, 0.0075, 0]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          style={{ width: 380, height: 270, pointerEvents: "none" }}
-          wrapperClass={styles.screenHtml}
-        >
-          <div className={styles.screenSurface} style={{ width: 380, height: 270 }}>
-            <PadScreen sub={padSub} />
-            <div className={styles.screenSheen} style={{ opacity: padSheen * 0.9 }} />
-          </div>
-        </Html>
-      ) : null}
-      {hovered && !live ? (
-        <Html position={[0, 0.14, 0]} center wrapperClass={styles.deviceTagWrap}>
-          <span className={styles.deviceTag}>Open the canvas</span>
-        </Html>
-      ) : null}
-      {/* Apple Pencil resting beside the pad */}
-      <mesh position={[PAD.w / 2 + 0.045, 0.008, 0.02]} rotation={[0, 0.18, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.0045, 0.0045, 0.17, 12]} />
-        <meshStandardMaterial color="#ececf2" roughness={0.35} />
-      </mesh>
-    </group>
+    <ScreenFace at={PAD} px={[380, 270]} live={live} sheen={padSheen} tag="Open the canvas" onActivate={onActivate}>
+      <PadScreen sub={padSub} />
+    </ScreenFace>
   );
 }
 
@@ -1040,9 +923,9 @@ const DUST_BASE = (() => {
     return s / 2147483647;
   };
   for (let i = 0; i < DUST_COUNT; i++) {
-    arr[i * 3] = 0.35 + rnd() * 1.3; // drift around the lamp light
-    arr[i * 3 + 1] = 0.8 + rnd() * 1.0;
-    arr[i * 3 + 2] = -0.45 + rnd() * 1.1;
+    arr[i * 3] = -1.5 + rnd() * 1.5; // drift around the desk lamp light
+    arr[i * 3 + 1] = 0.9 + rnd() * 1.0;
+    arr[i * 3 + 2] = -1.4 + rnd() * 1.2;
   }
   return arr;
 })();
@@ -1069,14 +952,10 @@ function makeDustMaterial(): THREE.PointsMaterial {
   });
 }
 
-const STEAM_COUNT = 4;
-
 function Ambience({ reduced }: Readonly<{ reduced: boolean }>) {
   const dustRef = useRef<THREE.Points>(null);
-  const steamRefs = useRef<(THREE.Mesh | null)[]>([]);
   // Client-only (R3F children never render during SSR), so document is safe.
   const dustMat = useMemo(() => makeDustMaterial(), []);
-  const steamMap = useMemo(() => makeGlowTexture(), []);
 
   useFrame((state) => {
     if (reduced) return;
@@ -1097,15 +976,6 @@ function Ambience({ reduced }: Readonly<{ reduced: boolean }>) {
       attr.needsUpdate = true;
     }
 
-    for (let i = 0; i < STEAM_COUNT; i++) {
-      const wisp = steamRefs.current[i];
-      if (!wisp) continue;
-      const cycle = (time * 0.22 + i * 0.27) % 1;
-      wisp.position.y = 0.07 + cycle * 0.2;
-      wisp.scale.setScalar(0.5 + cycle * 1.1);
-      const mat = wisp.material as THREE.MeshBasicMaterial;
-      mat.opacity = Math.sin(cycle * Math.PI) * 0.22;
-    }
   });
 
   return (
@@ -1116,27 +986,6 @@ function Ambience({ reduced }: Readonly<{ reduced: boolean }>) {
         </bufferGeometry>
         <primitive object={dustMat} attach="material" />
       </points>
-      {/* Steam wisps above the mug */}
-      <group position={[-0.52, 0.86, 0.28]}>
-        {Array.from({ length: STEAM_COUNT }, (_, i) => (
-          <Billboard key={i}>
-            <mesh
-              ref={(node) => {
-                steamRefs.current[i] = node;
-              }}
-            >
-              <planeGeometry args={[0.07, 0.07]} />
-              <meshBasicMaterial
-                map={steamMap}
-                color="#dce4ff"
-                transparent
-                opacity={0}
-                depthWrite={false}
-              />
-            </mesh>
-          </Billboard>
-        ))}
-      </group>
     </group>
   );
 }
@@ -1589,7 +1438,7 @@ function HeroOverlay({
               {f.label}
             </button>
           ))}
-          <span className={styles.heroJumpLabel}>On the iPad</span>
+          <span className={styles.heroJumpLabel}>On the second screen</span>
           <button
             type="button"
             className={styles.chip}
@@ -1750,6 +1599,9 @@ function Outro({
       <div className={styles.finale} style={{ opacity: mapRange(finaleT, 0, 0.25, 0, 1) }}>
         <div className={styles.finaleMeta}>
           <span>{profile.location}</span>
+          <a className={styles.finaleCredit} href={ROOM_CREDIT.href} target="_blank" rel="noreferrer">
+            3D room: {ROOM_CREDIT.title} by {ROOM_CREDIT.author}, {ROOM_CREDIT.license}
+          </a>
           <button
             type="button"
             className={styles.topLink}
