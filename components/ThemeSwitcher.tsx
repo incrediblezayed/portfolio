@@ -20,6 +20,9 @@ const COLOR_MODE_LABELS: Record<ColorMode, string> = {
   dark: "Dark",
 };
 
+// The playable page is a separate route, so it is a link row, not a skin.
+const LET_GO_MATCH = "let go play game playable";
+
 type PaletteItem = {
   type: "theme";
   id: ThemeId;
@@ -314,9 +317,11 @@ function Palette({
 
         <div ref={listRef} className={styles.listScroll}>
           {filtered.length === 0 ? (
+            query.trim() !== "" && LET_GO_MATCH.includes(query.trim().toLowerCase()) ? null : (
             <p className={styles.empty}>
               No skin matches &quot;{query}&quot;.
             </p>
+            )
           ) : (
             sections.map((section) => (
               <section
@@ -372,6 +377,32 @@ function Palette({
               </section>
             ))
           )}
+          {LET_GO_MATCH.includes(query.trim().toLowerCase()) || query.trim() === "" ? (
+            <section className={styles.section} aria-label="Playable">
+              <p className={styles.sectionHead}>Playable</p>
+              <ul className={styles.itemList}>
+                <li>
+                  <a className={styles.item} href="/let-go" style={{ textDecoration: "none" }}>
+                    <span
+                      className={styles.itemSwatch}
+                      style={{ background: "#efece2", borderColor: "#e2301c" }}
+                    >
+                      <span style={{ color: "#14130f" }}>▶</span>
+                    </span>
+                    <span className={styles.itemBody}>
+                      <span className={styles.itemName}>Let Go</span>
+                      <span className={styles.itemDesc}>
+                        Not a skin, a game. Three product calls. You make them, then see what Hassan did.
+                      </span>
+                    </span>
+                    <span className={styles.itemKey}>
+                      <kbd>↗</kbd>
+                    </span>
+                  </a>
+                </li>
+              </ul>
+            </section>
+          ) : null}
         </div>
 
         <footer className={styles.paletteFoot}>

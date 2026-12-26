@@ -320,7 +320,7 @@
     var d = x.getImageData(0, 0, W, H).data, out = []; for (var yy = step/2; yy < H; yy += step) for (var xx = step/2; xx < W; xx += step) if (d[((yy|0)*W + (xx|0))*4 + 3] > 128) out.push([cx - W/2 + xx, cy - H/2 + yy]); return out; }
   function shatter(el, word, targets){ var t = el.getBoundingClientRect(), fs = parseFloat(getComputedStyle(el).fontSize), cx = t.left + t.width/2, cy = t.top + t.height/2, step = Math.max(5, Math.round(fs/34));
     var pts = sample(word, fs, cx, cy, step), fs2 = fs*.62, tg = []; setT = targets.map(function(q){ return [q[0], fs2, cx + innerWidth*q[1], cy]; }); setT.forEach(function(q){ tg = tg.concat(sample(q[0], q[1], q[2], q[3], step)); });
-    tg.sort(function(){ return Math.random() - .5; }); P = P.filter(function(p){ return p.k; });
+    if (!tg.length) tg = pts.slice(); if (pts.length > 1400) pts = pts.filter(function(_, i){ return i % Math.ceil(pts.length/1400) === 0; }); tg.sort(function(){ return Math.random() - .5; }); P = P.filter(function(p){ return p.k; });
     pts.forEach(function(q, i){ var dx = q[0] - cx, dy = q[1] - cy, band = Math.abs(dy + dx*.02) < fs*.07, tq = tg[i % tg.length];
       P.push({ k:0, x:q[0], y:q[1], vx:dx*R(.6,2.2) + R(-160,160), vy:dy*R(2,6) - R(60,620), r:0, w:R(-10,10), s:step + .6, c:band ? RED : INK, tx:tq[0], ty:tq[1], d:R(0,.45), extra:i >= tg.length }); });
     el.style.visibility = 'hidden'; mode = 'fly'; pT = 0; }
@@ -481,9 +481,9 @@
   $('replay').onclick = function(){ score = {}; go(1); };
 
   function tick(now){ var dt = Math.min(.05, (now - last)/1000); last = now; T += dt;
-    if (!cardOn){ T += 0; while (Q.length && T >= Q[0][0]) Q.shift()[1]();
+    if (!cardOn){ T += 0; while (Q.length && T >= Q[0][0]){ try { Q.shift()[1](); } catch (err) {} }
       if (scene === 'game') tick1(dt); else if (scene === 'l2') tick2(dt); else if (scene === 'l3') tick3(dt); } else T -= dt;
-    stepFx(dt); pen(dt); if (scene === 'fin') bigText(now); requestAnimationFrame(tick); }
+    try { stepFx(dt); pen(dt); if (scene === 'fin') bigText(now); } catch (err) { P = []; mode = ''; } requestAnimationFrame(tick); }
   requestAnimationFrame(tick);
   window.__lg = { get s(){ return { scene: scene, level: level, st1: st1, hold: hold, events: events, since: since, l2: L2, l3: L3, score: score }; }, down: down, up: up, go: go };
 })();
